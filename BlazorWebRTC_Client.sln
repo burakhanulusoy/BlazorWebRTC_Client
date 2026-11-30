@@ -1,0 +1,49 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.37216.2 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazorWebRTC_Client", "BlazorWebRTC_Client\BlazorWebRTC_Client.csproj", "{227C4E46-2F6C-41FC-9AF2-4AED1C09C0CA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazorWebRTC_API", "BlazorWebRTC_API\BlazorWebRTC_API.csproj", "{000D90E0-FFF6-4C95-B4E1-10BCACA2F7D2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazorWebRTC_Application", "BlazorWebRTC_Application\BlazorWebRTC_Application.csproj", "{C45DD598-260B-4E1A-BC32-E03F68A7EB02}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazorWebRTC_Domain", "BlazorWebRTC_Domain\BlazorWebRTC_Domain.csproj", "{B9DBB5FD-FE14-4558-807C-36054D56F378}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BlazorWebRTC_Persistence", "BlazorWebRTC_Persistence\BlazorWebRTC_Persistence.csproj", "{143E34D6-246E-406E-A018-4B30CBFF1909}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{227C4E46-2F6C-41FC-9AF2-4AED1C09C0CA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{227C4E46-2F6C-41FC-9AF2-4AED1C09C0CA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{227C4E46-2F6C-41FC-9AF2-4AED1C09C0CA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{227C4E46-2F6C-41FC-9AF2-4AED1C09C0CA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{000D90E0-FFF6-4C95-B4E1-10BCACA2F7D2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{000D90E0-FFF6-4C95-B4E1-10BCACA2F7D2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{000D90E0-FFF6-4C95-B4E1-10BCACA2F7D2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{000D90E0-FFF6-4C95-B4E1-10BCACA2F7D2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C45DD598-260B-4E1A-BC32-E03F68A7EB02}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C45DD598-260B-4E1A-BC32-E03F68A7EB02}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C45DD598-260B-4E1A-BC32-E03F68A7EB02}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C45DD598-260B-4E1A-BC32-E03F68A7EB02}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B9DBB5FD-FE14-4558-807C-36054D56F378}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B9DBB5FD-FE14-4558-807C-36054D56F378}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B9DBB5FD-FE14-4558-807C-36054D56F378}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B9DBB5FD-FE14-4558-807C-36054D56F378}.Release|Any CPU.Build.0 = Release|Any CPU
+		{143E34D6-246E-406E-A018-4B30CBFF1909}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{143E34D6-246E-406E-A018-4B30CBFF1909}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{143E34D6-246E-406E-A018-4B30CBFF1909}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{143E34D6-246E-406E-A018-4B30CBFF1909}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {2EC20A64-EA4B-4F4E-BBC2-C98A795E6FEF}
+	EndGlobalSection
+EndGlobal

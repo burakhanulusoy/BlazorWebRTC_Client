@@ -1,0 +1,13 @@
+namespace BlazorWebRTC_Domain.Entities.Common
+{
+    public abstract class BaseEntity
+    {
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public Guid Id { get; set; } = Guid.NewGuid();
+
+
+
+
+
+    }
+}
