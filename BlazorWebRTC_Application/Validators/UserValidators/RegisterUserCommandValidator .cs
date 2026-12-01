@@ -19,6 +19,8 @@ namespace BlazorWebRTC_Application.Features.Validators.UserValidators
                                     .MinimumLength(6).WithMessage("Þifre en az 6 karakter olmalý.");
 
             RuleFor(x => x.ConfirmPassword).Equal(x => x.Password).WithMessage("Þifreler eþleþmiyor.");
+
+            RuleFor(x => x.ProfilePicture).Must(file => file == null || file.Length > 0).WithMessage("Profil resmi boþ olamaz.");
         }
     }
 }

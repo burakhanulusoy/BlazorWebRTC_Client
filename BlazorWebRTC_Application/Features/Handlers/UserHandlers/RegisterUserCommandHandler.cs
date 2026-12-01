@@ -11,9 +11,9 @@ namespace BlazorWebRTC_Application.Features.Handlers.UserHandlers
     public class RegisterUserCommandHandler(
         UserManager<AppUser> userManager,
         IMapper mapper,
-        IFileService fileService)
-        : IRequestHandler<RegisterUserCommand, BaseResult<Guid>>
+        IFileService fileService) : IRequestHandler<RegisterUserCommand, BaseResult<Guid>>
     {
+
         public async Task<BaseResult<Guid>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
         {
             var user = mapper.Map<AppUser>(request);
@@ -27,6 +27,7 @@ namespace BlazorWebRTC_Application.Features.Handlers.UserHandlers
                 user.ProfileUrl = await fileService.SaveAsync(request.ProfilePicture, "profiles", cancellationToken);
                 await userManager.UpdateAsync(user);
             }
+
 
             return BaseResult<Guid>.Success(user.Id);
         }

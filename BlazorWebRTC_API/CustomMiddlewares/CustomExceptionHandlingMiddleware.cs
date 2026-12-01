@@ -4,7 +4,7 @@ using System.Diagnostics;
 
 namespace BlazorWebRTC_API.CustomMiddlewares
 {
-    public class CustomExceptionHandlingMiddleware(RequestDelegate next)
+    public class CustomExceptionHandlingMiddleware(RequestDelegate next, ILogger<CustomExceptionHandlingMiddleware> logger)
     {
 
         public async Task InvokeAsync(HttpContext context)
@@ -43,6 +43,8 @@ namespace BlazorWebRTC_API.CustomMiddlewares
 
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 context.Response.ContentType = "application/json";
+
+                logger.LogError(ex, "Beklenmeyen hata. TraceId: {TraceId}", traceId);   // ← ekleyin
 
                 await context.Response.WriteAsJsonAsync(BaseResult<object>.Fail(
                     "ServerError",

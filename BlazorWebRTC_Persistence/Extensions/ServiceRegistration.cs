@@ -1,6 +1,5 @@
 using BlazorWebRTC_Domain.Entities;
 using BlazorWebRTC_Persistence.Context;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +8,6 @@ namespace BlazorWebRTC_Persistence.Extensions
 {
     public static class ServiceRegistration
     {
-
         public static IServiceCollection AddPersistenceServices(this IServiceCollection services, IConfiguration config)
         {
             services.AddDbContext<AppDbContext>(o =>
@@ -20,11 +18,10 @@ namespace BlazorWebRTC_Persistence.Extensions
                 o.Password.RequiredLength = 6;
                 o.User.RequireUniqueEmail = true;
             })
-            .AddRoles<IdentityRole<Guid>>()
+            .AddRoles<AppRole>()
             .AddEntityFrameworkStores<AppDbContext>();
 
             return services;
         }
-
     }
 }
