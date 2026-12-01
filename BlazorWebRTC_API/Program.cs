@@ -1,5 +1,6 @@
 using BlazorWebRTC_API.CustomMiddlewares;
 using BlazorWebRTC_Application.Extensions;
+using BlazorWebRTC_Infrastructure.Extensions;
 using BlazorWebRTC_Persistence.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,7 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 
 builder.Services.AddPersistenceServices(builder.Configuration)
-                .AddApplicationServices(builder.Configuration);
+                .AddApplicationServices(builder.Configuration)
+                .AddInfrastructureServices();
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle

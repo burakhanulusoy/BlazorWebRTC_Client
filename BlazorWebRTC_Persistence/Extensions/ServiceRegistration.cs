@@ -1,4 +1,6 @@
+using BlazorWebRTC_Application.Contracts;
 using BlazorWebRTC_Domain.Entities;
+using BlazorWebRTC_Persistence.Concrete;
 using BlazorWebRTC_Persistence.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -20,6 +22,9 @@ namespace BlazorWebRTC_Persistence.Extensions
             })
             .AddRoles<AppRole>()
             .AddEntityFrameworkStores<AppDbContext>();
+
+            services.AddScoped<IUserRepository, UserRepository>();
+            services.AddScoped<IFriendshipRepository, FriendshipRepository>();
 
             return services;
         }

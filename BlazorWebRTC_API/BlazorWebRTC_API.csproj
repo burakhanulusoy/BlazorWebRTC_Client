@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\BlazorWebRTC_Infrastructure\BlazorWebRTC_Infrastructure.csproj" />
     <ProjectReference Include="..\BlazorWebRTC_Persistence\BlazorWebRTC_Persistence.csproj" />
   </ItemGroup>
 

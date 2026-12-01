@@ -18,8 +18,4 @@
     <ProjectReference Include="..\BlazorWebRTC_Application\BlazorWebRTC_Application.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Concrete\" />
-  </ItemGroup>
-
 </Project>

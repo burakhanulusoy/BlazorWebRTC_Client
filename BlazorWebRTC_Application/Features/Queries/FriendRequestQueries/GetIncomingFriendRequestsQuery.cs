@@ -1,0 +1,7 @@
+using BlazorWebRTC_Application.Base;
+using BlazorWebRTC_Application.Features.Results.FriendRequestResults;
+using MediatR;
+
+namespace BlazorWebRTC_Application.Features.Queries.FriendRequestQueries;
+
+public record GetIncomingFriendRequestsQuery : IRequest<BaseResult<List<GetIncomingFriendRequestsQueryResult>>>;

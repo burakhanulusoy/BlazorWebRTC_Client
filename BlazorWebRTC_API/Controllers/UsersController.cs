@@ -1,5 +1,7 @@
 ﻿using BlazorWebRTC_Application.Features.Commands.UserCommands;
+using BlazorWebRTC_Application.Features.Queries.UserQueries;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BlazorWebRTC_API.Controllers
@@ -28,6 +30,13 @@ namespace BlazorWebRTC_API.Controllers
         }
 
 
+        [Authorize]
+        [HttpGet("others")]
+        public async Task<IActionResult> GetUsers()
+        {
+            var result = await _mediator.Send(new GetUsersQuery());
+            return result.IsSuccessful ? Ok(result) : BadRequest(result);
+        }
 
 
 

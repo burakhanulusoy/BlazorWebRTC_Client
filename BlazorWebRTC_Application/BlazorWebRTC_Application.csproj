@@ -18,9 +18,4 @@
     <ProjectReference Include="..\BlazorWebRTC_Domain\BlazorWebRTC_Domain.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Features\Queries\UserQueries\" />
-    <Folder Include="Contracts\" />
-  </ItemGroup>
-
 </Project>
