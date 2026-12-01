@@ -1,4 +1,5 @@
 ﻿using BlazorWebRTC_Application.Features.Results.FriendRequestResults;
+using BlazorWebRTC_Application.Features.Results.FriendResults;
 using BlazorWebRTC_Domain.Entities;
 
 namespace BlazorWebRTC_Application.Contracts
@@ -23,6 +24,23 @@ namespace BlazorWebRTC_Application.Contracts
         Task<Request?> GetRequestByIdAsync(Guid requestId, CancellationToken cancellationToken);
         Task AcceptRequestAsync(Request request, CancellationToken cancellationToken);
         Task RejectRequestAsync(Request request, CancellationToken cancellationToken);
+
+
+
+        Task<List<GetOutgoingFriendRequestsQueryResult>> GetOutgoingPendingRequestsAsync(Guid senderUserId, CancellationToken cancellationToken);
+        Task CancelRequestAsync(Request request, CancellationToken cancellationToken);
+
+
+
+
+
+
+        Task<List<GetFriendsQueryResult>> GetFriendsAsync(Guid userId, CancellationToken cancellationToken);
+        Task<UserFriend?> GetFriendshipAsync(Guid firstUserId, Guid secondUserId, CancellationToken cancellationToken);
+        Task RemoveFriendshipAsync(UserFriend friendship, CancellationToken cancellationToken);
+
+
+
 
 
 

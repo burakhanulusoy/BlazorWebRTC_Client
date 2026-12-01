@@ -42,6 +42,22 @@ namespace BlazorWebRTC_API.Controllers
             return result.IsSuccessful ? Ok(result) : BadRequest(result);
         }
 
+        [HttpGet("outgoing")]
+        public async Task<IActionResult> GetOutgoingFriendRequests(CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new GetOutgoingFriendRequestsQuery(), cancellationToken);
+            return result.IsSuccessful ? Ok(result) : BadRequest(result);
+        }
+
+        [HttpDelete("{requestId:guid}/cancel")]
+        public async Task<IActionResult> CancelFriendRequest(Guid requestId, CancellationToken cancellationToken)
+        {
+            var result = await _mediator.Send(new CancelFriendRequestCommand(requestId), cancellationToken);
+            return result.IsSuccessful ? Ok(result) : BadRequest(result);
+        }
+
+
+
 
     }
 }
