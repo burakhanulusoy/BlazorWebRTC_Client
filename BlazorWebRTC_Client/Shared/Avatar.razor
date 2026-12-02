@@ -1,0 +1,36 @@
+﻿@* GÖREVİ: Profil resmini yuvarlak olarak göstermek.
+   Resim yoksa adın baş harflerini gösterir.
+   Her yerde kullanacağız: header, kullanıcı listesi, arkadaşlar, istekler... *@
+
+@inject HttpClient Http
+
+@if (!string.IsNullOrEmpty(Url))
+{
+    <img src="@FullImageUrl" alt="@Name"
+         class="rounded-circle object-fit-cover"
+         style="width:@(Size)px; height:@(Size)px;" />
+}
+else
+{
+    @* Resim yoksa: renkli daire içinde baş harfler *@
+    <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold"
+         style="width:@(Size)px; height:@(Size)px; font-size:@(Size / 2.5)px;">
+        @Initials
+    </div>
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }                 // "/profiles/xxx.png"
+    [Parameter] public string Name { get; set; } = string.Empty; // baş harfler için
+    [Parameter] public int Size { get; set; } = 40;              // piksel cinsinden boyut
+
+    // Resimler API'de duruyor: "/profiles/x.png" yolunun başına API adresini ekliyoruz
+    // → https://localhost:7170/profiles/x.png
+    private string FullImageUrl => new Uri(Http.BaseAddress!, Url).ToString();
+
+    // "Burak Han Ulusoy" → "BH" (en fazla 2 harf)
+    private string Initials => string.Concat(
+        Name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2)
+            .Select(word => char.ToUpper(word[0])));
+}

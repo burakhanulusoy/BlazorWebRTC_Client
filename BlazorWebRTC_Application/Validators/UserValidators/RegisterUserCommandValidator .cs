@@ -20,7 +20,10 @@ namespace BlazorWebRTC_Application.Features.Validators.UserValidators
 
             RuleFor(x => x.ConfirmPassword).Equal(x => x.Password).WithMessage("Þifreler eþleþmiyor.");
 
-            RuleFor(x => x.ProfilePicture).Must(file => file == null || file.Length > 0).WithMessage("Profil resmi boþ olamaz.");
+            RuleFor(x => x.ProfilePicture)
+      .Must(file => file is null || file.Length > 0).WithMessage("Profil resmi boþ olamaz.")
+      .Must(file => file is null || file.Length <= 5 * 1024 * 1024).WithMessage("Profil resmi en fazla 5 MB olabilir.")
+      .Must(file => file is null || file.ContentType.StartsWith("image/")).WithMessage("Profil resmi bir resim dosyasý olmalýdýr.");
         }
     }
 }

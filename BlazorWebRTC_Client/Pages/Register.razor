@@ -1,0 +1,215 @@
+﻿@page "/register"
+@inject AuthApi AuthApi
+@inject NavigationManager Navigation
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-7 col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+
+                <h3 class="text-center mb-4">Kayıt Ol</h3>
+
+                @* Belirli bir alana ait olmayan hatalar en üstte *@
+                @if (generalErrors.Any())
+                {
+                    <div class="alert alert-danger py-2">
+                        @foreach (var error in generalErrors)
+                        {
+                            <div>@error</div>
+                        }
+                    </div>
+                }
+
+                <form @onsubmit="RegisterAsync">
+
+                    @* ---------- PROFİL RESMİ ---------- *@
+                    <div class="text-center mb-4">
+                        @if (previewUrl is not null)
+                        {
+                            @* Seçilen resmin önizlemesi *@
+                            <img src="@previewUrl" class="rounded-circle object-fit-cover mb-2" style="width:100px;height:100px;" />
+                        }
+                        else
+                        {
+                            @* Resim seçilmediyse baş harfler (Avatar component'imiz) *@
+                            <div class="mb-2"><Avatar Name="@(string.IsNullOrWhiteSpace(model.FullName) ? "?" : model.FullName)" Size="100" /></div>
+                        }
+
+                        @* InputFile: Blazor'un dosya seçme bileşeni. accept: sadece resimler listelensin *@
+                        <InputFile OnChange="OnFileSelected" accept="image/*" class="form-control form-control-sm" />
+                        @FieldError("ProfilePicture")
+                    </div>
+
+                    @* ---------- KULLANICI ADI + AD SOYAD (yan yana) ---------- *@
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Kullanıcı Adı</label>
+                            @* Hata varsa "is-invalid" class'ı eklenir → kutu kırmızı olur *@
+                            <input class="form-control @InvalidClass("Username")" @bind="model.Username" />
+                            @FieldError("Username")
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Ad Soyad</label>
+                            <input class="form-control @InvalidClass("FullName")" @bind="model.FullName" />
+                            @FieldError("FullName")
+                        </div>
+                    </div>
+
+                    @* ---------- E-POSTA + TELEFON ---------- *@
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">E-posta</label>
+                            <input type="email" class="form-control @InvalidClass("Email")" @bind="model.Email" />
+                            @FieldError("Email")
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Telefon <span class="text-muted">(isteğe bağlı)</span></label>
+                            <input type="tel" class="form-control @InvalidClass("PhoneNumber")" @bind="model.PhoneNumber" />
+                            @FieldError("PhoneNumber")
+                        </div>
+                    </div>
+
+                    @* ---------- ŞİFRE + ŞİFRE TEKRAR ---------- *@
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Şifre</label>
+                            <input type="password" class="form-control @InvalidClass("Password")" @bind="model.Password" />
+                            @FieldError("Password")
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Şifre Tekrar</label>
+                            <input type="password" class="form-control @InvalidClass("ConfirmPassword")" @bind="model.ConfirmPassword" />
+                            @FieldError("ConfirmPassword")
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        Kayıt Ol
+                    </button>
+                </form>
+
+                <p class="text-center mt-3 mb-0">
+                    Zaten hesabın var mı? <a href="/login">Giriş yap</a>
+                </p>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RegisterRequest model = new();
+    private IBrowserFile? selectedFile;     // seçilen profil resmi (API'ye gönderilecek)
+    private string? previewUrl;             // önizleme için resmin "data:image/..." hali
+    private bool isLoading;
+
+    // Alan bazlı hatalar: "Email" → "Bu e-posta zaten kayıtlı."
+    private Dictionary<string, string> fieldErrors = new();
+    // Hiçbir alana ait olmayan hatalar
+    private List<string> generalErrors = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Giriş yapmış biri kayıt sayfasına gelmesin
+        if (await AuthApi.IsLoggedInAsync())
+            Navigation.NavigateTo("/users");
+    }
+
+    // ---------- DOSYA SEÇİLİNCE ----------
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        fieldErrors.Remove("ProfilePicture");
+        var file = e.File;
+
+        // 1) Sadece resim dosyaları
+        if (!file.ContentType.StartsWith("image/"))
+        {
+            fieldErrors["ProfilePicture"] = "Lütfen bir resim dosyası seçin.";
+            return;
+        }
+
+        // 2) En fazla 5 MB
+        if (file.Size > AuthApi.MaxProfilePictureSize)
+        {
+            fieldErrors["ProfilePicture"] = "Resim en fazla 5 MB olabilir.";
+            return;
+        }
+
+        selectedFile = file;
+
+        // 3) Önizleme: resmi küçültüp (200x200) tarayıcıda gösterilebilir bir metne çeviriyoruz.
+        //    "data:image/png;base64,iVBOR..." formatı <img src> içinde doğrudan çalışır.
+        //    Bu küçültülmüş kopya SADECE önizleme için. API'ye orijinal dosya gidiyor.
+        var resized = await file.RequestImageFileAsync(file.ContentType, 200, 200);
+        using var stream = resized.OpenReadStream();
+        using var memory = new MemoryStream();
+        await stream.CopyToAsync(memory);
+        previewUrl = $"data:{file.ContentType};base64,{Convert.ToBase64String(memory.ToArray())}";
+    }
+
+    // ---------- KAYIT ----------
+    private async Task RegisterAsync()
+    {
+        fieldErrors.Clear();
+        generalErrors.Clear();
+        isLoading = true;
+
+        var result = await AuthApi.RegisterAsync(model, selectedFile);
+
+        if (!result.IsSuccessful)
+        {
+            isLoading = false;
+            ShowErrors(result.Errors);
+            return;
+        }
+
+        // Kayıt başarılı → aynı bilgilerle otomatik giriş yap
+        var loginResult = await AuthApi.LoginAsync(new LoginRequest { Email = model.Email, Password = model.Password });
+        isLoading = false;
+
+        // Giriş bir sebeple başarısız olursa yine de login sayfasına gönder
+        Navigation.NavigateTo(loginResult.IsSuccessful ? "/users" : "/login");
+    }
+
+    // API'den gelen hataları ilgili alanlara dağıt
+    private void ShowErrors(List<Error> errors)
+    {
+        foreach (var error in errors)
+        {
+            var field = MapToField(error.PropertyName);
+
+            if (field is null)
+                generalErrors.Add(error.ErrorMessage);              // alana ait değil → üstte göster
+            else
+                fieldErrors.TryAdd(field, error.ErrorMessage);      // alanın altında göster (ilk hata)
+        }
+    }
+
+    // FluentValidation hataları zaten alan adıyla geliyor ("Email", "Password"...).
+    // Identity hataları ise kod ile geliyor ("DuplicateEmail", "PasswordTooShort"...).
+    // Bu metot Identity kodlarını da doğru alana eşliyor.
+    private static string? MapToField(string propertyName) => propertyName switch
+    {
+        "Username" or "FullName" or "Email" or "PhoneNumber"
+            or "Password" or "ConfirmPassword" or "ProfilePicture" => propertyName,
+
+        "DuplicateUserName" or "InvalidUserName" => "Username",
+        "DuplicateEmail" or "InvalidEmail" => "Email",
+        _ when propertyName.StartsWith("Password") => "Password",   // PasswordTooShort, PasswordRequiresDigit...
+
+        _ => null
+    };
+
+    // Alanın hatası varsa Bootstrap'in kırmızı çerçeve class'ı
+    private string InvalidClass(string field) => fieldErrors.ContainsKey(field) ? "is-invalid" : "";
+
+    // Alanın altına kırmızı hata yazısı (RenderFragment: C# içinden HTML parçası üretmek)
+    private RenderFragment? FieldError(string field) =>
+        fieldErrors.TryGetValue(field, out var message)
+            ? @<div class="text-danger small mt-1">@message</div>
+            : null;
+}

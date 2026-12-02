@@ -15,6 +15,9 @@ namespace BlazorWebRTC_Application.Contracts
         // Bu method, kullanıcıya gelen arkadaşlık isteklerini alır ve GetIncomingFriendRequestsQueryResult tipinde bir liste döndürür.
         Task AddRequestAsync(Request request, CancellationToken cancellationToken);
 
+
+
+
         // bu method, kullanıcıya gelen arkadaşlık isteklerini alır ve GetIncomingFriendRequestsQueryResult tipinde bir liste döndürür.
         Task<List<GetIncomingFriendRequestsQueryResult>> GetIncomingPendingRequestsAsync(Guid receiverUserId, CancellationToken cancellationToken);
 

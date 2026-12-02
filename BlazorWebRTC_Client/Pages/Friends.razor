@@ -1,0 +1,143 @@
+﻿@page "/friends"
+@inject FriendApi FriendApi
+@inject AuthApi AuthApi
+@inject NavigationManager Navigation
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <h3 class="mb-0">
+        Arkadaşlarım
+        @* Kaç arkadaş var *@
+        @if (friends is not null)
+        {
+            <span class="badge text-bg-secondary fs-6 align-middle">@friends.Count</span>
+        }
+    </h3>
+    <input class="form-control" style="max-width:300px" placeholder="Arkadaşlarında ara..."
+           @bind="searchText" @bind:event="oninput" />
+</div>
+
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger alert-dismissible">
+        @errorMessage
+        <button type="button" class="btn-close" @onclick="() => errorMessage = null"></button>
+    </div>
+}
+
+@if (friends is null)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+else if (friends.Count == 0)
+{
+    @* Hiç arkadaş yoksa Keşfet'e yönlendir *@
+    <div class="text-center py-5">
+        <p class="text-muted">Henüz arkadaşınız yok.</p>
+        <a href="/users" class="btn btn-primary">Arkadaş Bul</a>
+
+    </div>
+}
+else if (!FilteredFriends.Any())
+{
+    <p class="text-muted text-center py-5">Aramanızla eşleşen arkadaş yok.</p>
+}
+else
+{
+    <div class="list-group shadow-sm">
+        @foreach (var friend in FilteredFriends)
+        {
+            <div class="list-group-item py-3">
+                @* flex-wrap: dar ekranda butonlar alt satıra iner *@
+                <div class="d-flex flex-wrap align-items-center gap-3">
+
+                    <Avatar Url="@friend.ProfileUrl" Name="@friend.FullName" Size="48" />
+
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">@friend.FullName</div>
+                        <small class="text-muted">
+                            @@@friend.UserName · @friend.FriendsSince.ToLocalTime().ToString("dd.MM.yyyy") tarihinden beri arkadaş
+                        </small>
+                    </div>
+
+                    @if (busyFriendId == friend.FriendUserId)
+                    {
+                        <div class="spinner-border spinner-border-sm text-primary"></div>
+                    }
+                    else if (confirmRemoveId == friend.FriendUserId)
+                    {
+                        @* ---------- ONAY ADIMI ----------
+                           "Çıkar"a basınca butonlar bu onay kutusuna dönüşüyor.
+                           Tarayıcının confirm() penceresi yerine sayfa içinde soruyoruz. *@
+                        <div class="d-flex align-items-center gap-2">
+                            <small class="text-danger">Arkadaşlıktan çıkarılsın mı?</small>
+                            <button class="btn btn-danger btn-sm" @onclick="() => RemoveAsync(friend)">Evet</button>
+                            <button class="btn btn-outline-secondary btn-sm" @onclick="() => confirmRemoveId = null">Vazgeç</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex gap-2">
+                            @* SignalR aşamasında çalışır hale gelecek *@
+                            <button class="btn btn-outline-primary btn-sm" disabled title="Yakında">Mesaj</button>
+                            <button class="btn btn-outline-success btn-sm" disabled title="Yakında">Ara</button>
+
+                            @* İlk tıklama: silmez, sadece onay adımını açar *@
+                            <button class="btn btn-outline-danger btn-sm" @onclick="() => confirmRemoveId = friend.FriendUserId">
+                                Çıkar
+                            </button>
+                        </div>
+                    }
+
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<FriendItem>? friends;
+    private string searchText = string.Empty;
+    private Guid? confirmRemoveId;    // hangi arkadaş için "emin misiniz?" soruluyor
+    private Guid? busyFriendId;       // hangi arkadaş için işlem sürüyor
+    private string? errorMessage;
+
+    // Ad ya da kullanıcı adına göre filtre
+    private IEnumerable<FriendItem> FilteredFriends =>
+        (friends ?? new()).Where(f =>
+            string.IsNullOrWhiteSpace(searchText) ||
+            f.FullName.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+            f.UserName.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await AuthApi.IsLoggedInAsync())
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await FriendApi.GetFriendsAsync();
+        friends = result.Data ?? new();
+    }
+
+    // Onaydan sonra asıl çıkarma işlemi
+    private async Task RemoveAsync(FriendItem friend)
+    {
+        errorMessage = null;
+        confirmRemoveId = null;
+        busyFriendId = friend.FriendUserId;
+
+        var result = await FriendApi.RemoveAsync(friend.FriendUserId);
+
+        if (!result.IsSuccessful)
+            errorMessage = string.Join(" ", result.Errors.Select(e => e.ErrorMessage));
+
+        await LoadAsync();
+        busyFriendId = null;
+    }
+}

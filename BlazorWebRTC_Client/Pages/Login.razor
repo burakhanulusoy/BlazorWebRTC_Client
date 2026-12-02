@@ -1,0 +1,85 @@
+﻿@page "/login"
+@inject AuthApi AuthApi
+@inject NavigationManager Navigation
+
+@* Ortalanmış, gölgeli bir kart *@
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+
+                <h3 class="text-center mb-4">Giriş Yap</h3>
+
+                @* Hata varsa kırmızı uyarı kutusu *@
+                @if (errors.Any())
+                {
+                    <div class="alert alert-danger py-2">
+                        @foreach (var error in errors)
+                        {
+                            <div>@error</div>
+                        }
+                    </div>
+                }
+
+                @* <form @onsubmit>: Enter tuşuyla da gönderilebilsin diye form kullanıyoruz.
+                   Blazor, sayfanın yenilenmesini (tarayıcının varsayılan davranışı) kendisi engeller. *@
+                <form @onsubmit="LoginAsync">
+                    <div class="mb-3">
+                        <label class="form-label">E-posta</label>
+                        <input type="email" class="form-control" @bind="loginRequest.Email" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Şifre</label>
+                        <input type="password" class="form-control" @bind="loginRequest.Password" />
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            @* Yükleniyor animasyonu *@
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                        }
+                        Giriş Yap
+                    </button>
+                </form>
+
+                <p class="text-center mt-3 mb-0">
+                    Hesabın yok mu? <a href="/register">Kayıt ol</a>
+                </p>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginRequest loginRequest = new();
+    private List<string> errors = new();
+    private bool isLoading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Zaten giriş yapılmışsa login sayfasında durmasın
+        if (await AuthApi.IsLoggedInAsync())
+            Navigation.NavigateTo("/users");
+    }
+
+    private async Task LoginAsync()
+    {
+        errors.Clear();
+        isLoading = true;
+
+        var result = await AuthApi.LoginAsync(loginRequest);
+
+        isLoading = false;
+
+        if (!result.IsSuccessful)
+        {
+            errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            return;
+        }
+
+        Navigation.NavigateTo("/users");
+    }
+}
