@@ -61,7 +61,7 @@ public class AuthApi(HttpClient _http, TokenStorage _tokenStorage)
         // 2) Dosya (seçildiyse)
         if (profilePicture is not null)
         {
-            // Dosyayı akış (stream) olarak oku. maxAllowedSize'dan büyükse exception fırlatır.
+            // Dosyayı akış (stream) olarak oku. maxAllowedSize'dan büyükse excveption fırlatır.
             var fileContent = new StreamContent(profilePicture.OpenReadStream(MaxProfilePictureSize));
 
             // Dosyanın türünü bildir (ör. image/png). API IFormFile.ContentType'ı buradan okur.

@@ -1,34 +1,41 @@
-﻿@* GÖREVİ: Profil resmini yuvarlak olarak göstermek.
-   Resim yoksa adın baş harflerini gösterir.
-   Her yerde kullanacağız: header, kullanıcı listesi, arkadaşlar, istekler... *@
+﻿@inject HttpClient Http
 
-@inject HttpClient Http
+@* position-relative: içindeki noktayı resmin köşesine göre konumlandırabilmek için *@
+<span class="position-relative d-inline-block">
 
-@if (!string.IsNullOrEmpty(Url))
-{
-    <img src="@FullImageUrl" alt="@Name"
-         class="rounded-circle object-fit-cover"
-         style="width:@(Size)px; height:@(Size)px;" />
-}
-else
-{
-    @* Resim yoksa: renkli daire içinde baş harfler *@
-    <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold"
-         style="width:@(Size)px; height:@(Size)px; font-size:@(Size / 2.5)px;">
-        @Initials
-    </div>
-}
+    @if (!string.IsNullOrEmpty(Url))
+    {
+        <img src="@FullImageUrl" alt="@Name"
+             class="rounded-circle object-fit-cover"
+             style="width:@(Size)px; height:@(Size)px;" />
+    }
+    else
+    {
+        <div class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold"
+             style="width:@(Size)px; height:@(Size)px; font-size:@(Size / 2.5)px;">
+            @Initials
+        </div>
+    }
+
+    @* IsOnline verildiyse sağ alt köşede yeşil (çevrimiçi) ya da gri (çevrimdışı) nokta *@
+    @if (IsOnline is not null)
+    {
+        <span class="position-absolute bottom-0 end-0 rounded-circle border border-2 border-white @(IsOnline.Value ? "bg-success" : "bg-secondary")"
+              style="width:@(Size / 4)px; height:@(Size / 4)px;"
+              title="@(IsOnline.Value ? "Çevrimiçi" : "Çevrimdışı")"></span>
+    }
+</span>
 
 @code {
-    [Parameter] public string? Url { get; set; }                 // "/profiles/xxx.png"
-    [Parameter] public string Name { get; set; } = string.Empty; // baş harfler için
-    [Parameter] public int Size { get; set; } = 40;              // piksel cinsinden boyut
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string Name { get; set; } = string.Empty;
+    [Parameter] public int Size { get; set; } = 40;
 
-    // Resimler API'de duruyor: "/profiles/x.png" yolunun başına API adresini ekliyoruz
-    // → https://localhost:7170/profiles/x.png
+    // YENİ: null → nokta yok, true → yeşil, false → gri
+    [Parameter] public bool? IsOnline { get; set; }
+
     private string FullImageUrl => new Uri(Http.BaseAddress!, Url).ToString();
 
-    // "Burak Han Ulusoy" → "BH" (en fazla 2 harf)
     private string Initials => string.Concat(
         Name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Take(2)

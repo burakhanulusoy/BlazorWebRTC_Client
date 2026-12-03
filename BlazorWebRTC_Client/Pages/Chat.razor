@@ -1,0 +1,315 @@
+﻿@page "/chat/{FriendUserId:guid}"
+@implements IDisposable
+@inject MessageApi MessageApi
+@inject FriendApi FriendApi
+@inject AuthApi AuthApi
+@inject PresenceService PresenceService
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+
+@if (friend is null && !isLoading)
+{
+    <div class="text-center py-5">
+        <p class="text-muted">Bu kişi arkadaş listenizde değil.</p>
+        <a href="/friends" class="btn btn-primary">Arkadaşlarıma dön</a>
+    </div>
+}
+else if (friend is not null)
+{
+    <div class="card shadow-sm d-flex flex-column" style="height: calc(100vh - 140px);">
+
+        @* ---------- ÜST: arkadaş bilgisi ---------- *@
+        <div class="card-header bg-white d-flex align-items-center gap-3 py-2">
+            <a href="/messages" class="btn btn-sm btn-light">←</a>
+            <Avatar Url="@friend.ProfileUrl" Name="@friend.FullName" Size="40"
+                    IsOnline="@PresenceService.IsOnline(friend.FriendUserId)" />
+            <div>
+                <div class="fw-semibold">@friend.FullName</div>
+                <small>
+                    @if (isFriendTyping)
+                    {
+                        <span class="text-primary fst-italic">yazıyor...</span>
+                    }
+                    else if (PresenceService.IsOnline(friend.FriendUserId))
+                    {
+                        <span class="text-success">Çevrimiçi</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted">Çevrimdışı</span>
+                    }
+                </small>
+            </div>
+        </div>
+
+        @* ---------- ORTA: mesajlar ---------- *@
+        <div class="card-body overflow-auto bg-light" @ref="messagesContainer">
+
+            @if (hasMore)
+            {
+                <div class="text-center mb-3">
+                    <button class="btn btn-sm btn-outline-secondary" @onclick="LoadOlderAsync" disabled="@isLoadingOlder">
+                        @(isLoadingOlder ? "Yükleniyor..." : "Daha eski mesajları yükle")
+                    </button>
+                </div>
+            }
+
+            @if (messages.Count == 0)
+            {
+                <p class="text-center text-muted mt-5">Henüz mesaj yok. İlk mesajı sen gönder 👋</p>
+            }
+
+            @foreach (var message in messages)
+            {
+                var isMine = message.SenderUserId != FriendUserId;
+
+                <div class="d-flex mb-2 @(isMine ? "justify-content-end" : "justify-content-start")">
+                    <div class="px-3 py-2 rounded-3 shadow-sm @(isMine ? "bg-primary text-white" : "bg-white")"
+                         style="max-width: 70%;">
+
+                        <div style="white-space: pre-wrap; word-break: break-word;">@message.Content</div>
+
+                        <div class="text-end small @(isMine ? "text-white-50" : "text-muted")" style="font-size: 0.7rem;">
+                            @message.SentAt.ToLocalTime().ToString("HH:mm")
+
+                            @if (isMine)
+                            {
+                                @if (message.ReadAt is null)
+                                {
+                                    <span class="ms-1" title="Gönderildi">✓</span>
+                                }
+                                else
+                                {
+                                    <span class="ms-1 fw-bold" style="color:#a5f3fc;"
+                                          title="Okundu @message.ReadAt.Value.ToLocalTime().ToString("HH:mm")">✓✓</span>
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* ---------- ALT: mesaj yazma ---------- *@
+        <div class="card-footer bg-white">
+            @if (errorMessage is not null)
+            {
+                <div class="text-danger small mb-1">@errorMessage</div>
+            }
+
+            <form class="d-flex gap-2" @onsubmit="SendAsync">
+                <input class="form-control" placeholder="Mesaj yaz..." maxlength="2000"
+                       @bind="newMessage" @bind:event="oninput" @bind:after="OnTyping" />
+                <button type="submit" class="btn btn-primary" disabled="@(isSending || string.IsNullOrWhiteSpace(newMessage))">
+                    Gönder
+                </button>
+            </form>
+        </div>
+    </div>
+}
+else
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+
+@code {
+    [Parameter] public Guid FriendUserId { get; set; }
+
+    private FriendItem? friend;
+    private List<MessageItem> messages = new();
+    private string newMessage = string.Empty;
+
+    private bool isLoading = true;
+    private bool isSending;
+    private bool isLoadingOlder;
+    private bool hasMore;
+    private string? errorMessage;
+
+    private ElementReference messagesContainer;
+    private bool scrollToBottom;
+
+    private bool isFriendTyping;
+    private CancellationTokenSource? typingTimeout;
+    private DateTime lastTypingSentAt;
+
+    private const int PageSize = 30;
+
+    protected override void OnInitialized()
+    {
+        PresenceService.MessageReceived += OnMessageReceived;
+        PresenceService.FriendTyping += OnFriendTyping;
+        PresenceService.MessagesRead += OnMessagesRead;
+        PresenceService.Changed += OnPresenceChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!await AuthApi.IsLoggedInAsync())
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        // YENİ: "Şu an bu kişiyle sohbet açık" → bu kişiden gelen mesajlar için bildirim gösterilmesin
+        NotificationService.ActiveChatFriendId = FriendUserId;
+
+        isLoading = true;
+        messages.Clear();
+        isFriendTyping = false;
+
+        var friendsTask = FriendApi.GetFriendsAsync();
+        var messagesTask = MessageApi.GetMessagesAsync(FriendUserId);
+        await Task.WhenAll(friendsTask, messagesTask);
+
+        friend = friendsTask.Result.Data?.FirstOrDefault(f => f.FriendUserId == FriendUserId);
+        messages = messagesTask.Result.Data ?? new();
+
+        hasMore = messages.Count == PageSize;
+        isLoading = false;
+        scrollToBottom = true;
+
+        // Sohbeti açtım → mesajlar okundu
+        await MessageApi.MarkAsReadAsync(FriendUserId);
+
+        // YENİ: Okunmamış sayısı azaldı → header rozetini ve sekme başlığını tazele
+        await NotificationService.RefreshUnreadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (scrollToBottom)
+        {
+            scrollToBottom = false;
+            await JS.InvokeVoidAsync("scrollToBottom", messagesContainer);
+        }
+    }
+
+    // ---------- MESAJ GÖNDER ----------
+    private async Task SendAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newMessage) || isSending)
+            return;
+
+        errorMessage = null;
+        isSending = true;
+
+        var content = newMessage;
+        newMessage = string.Empty;
+
+        var result = await MessageApi.SendAsync(FriendUserId, content);
+
+        if (result.IsSuccessful)
+        {
+            messages.Add(result.Data!);
+            scrollToBottom = true;
+        }
+        else
+        {
+            newMessage = content;
+            errorMessage = string.Join(" ", result.Errors.Select(e => e.ErrorMessage));
+        }
+
+        isSending = false;
+    }
+
+    // ---------- DAHA ESKİ MESAJLAR ----------
+    private async Task LoadOlderAsync()
+    {
+        if (messages.Count == 0) return;
+
+        isLoadingOlder = true;
+
+        var result = await MessageApi.GetMessagesAsync(FriendUserId, messages[0].SentAt);
+        var older = result.Data ?? new();
+
+        messages.InsertRange(0, older);
+        hasMore = older.Count == PageSize;
+        isLoadingOlder = false;
+    }
+
+    // ---------- BEN YAZARKEN ----------
+    private async Task OnTyping()
+    {
+        if (string.IsNullOrWhiteSpace(newMessage))
+            return;
+
+        if (DateTime.UtcNow - lastTypingSentAt < TimeSpan.FromSeconds(2))
+            return;
+
+        lastTypingSentAt = DateTime.UtcNow;
+        await PresenceService.SendTypingAsync(FriendUserId);
+    }
+
+    // ---------- ARKADAŞTAN MESAJ GELDİ ----------
+    private async void OnMessageReceived(MessageItem message)
+    {
+        if (message.SenderUserId != FriendUserId)
+            return;
+
+        if (messages.Any(m => m.Id == message.Id))
+            return;
+
+        messages.Add(message);
+        isFriendTyping = false;
+        scrollToBottom = true;
+        await InvokeAsync(StateHasChanged);
+
+        // Sohbet açıkken gelen mesajı hemen "okundu" yap
+        await MessageApi.MarkAsReadAsync(FriendUserId);
+    }
+
+    // ---------- MESAJLARIM OKUNDU ----------
+    private void OnMessagesRead(Guid readerId, DateTime readAt)
+    {
+        if (readerId != FriendUserId)
+            return;
+
+        messages = messages
+            .Select(m => m.SenderUserId != FriendUserId && m.ReadAt is null
+                ? m with { ReadAt = readAt }
+                : m)
+            .ToList();
+
+        InvokeAsync(StateHasChanged);
+    }
+
+    // ---------- ARKADAŞ YAZIYOR ----------
+    private async void OnFriendTyping(Guid friendId)
+    {
+        if (friendId != FriendUserId)
+            return;
+
+        isFriendTyping = true;
+        await InvokeAsync(StateHasChanged);
+
+        typingTimeout?.Cancel();
+        typingTimeout = new CancellationTokenSource();
+
+        try
+        {
+            await Task.Delay(3000, typingTimeout.Token);
+            isFriendTyping = false;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private void OnPresenceChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        PresenceService.MessageReceived -= OnMessageReceived;
+        PresenceService.FriendTyping -= OnFriendTyping;
+        PresenceService.MessagesRead -= OnMessagesRead;
+        PresenceService.Changed -= OnPresenceChanged;
+        typingTimeout?.Cancel();
+
+        // YENİ: Sohbetten çıktım → artık bu kişiden gelen mesajlar için bildirim gösterilsin
+        // (Başka bir sohbete geçildiyse onu ezmemek için sadece hâlâ bu kişiyse temizle)
+        if (NotificationService.ActiveChatFriendId == FriendUserId)
+            NotificationService.ActiveChatFriendId = null;
+    }
+}

@@ -44,7 +44,7 @@ namespace BlazorWebRTC_Application.Contracts
 
 
 
-
+        Task<List<Guid>> GetFriendIdsAsync(Guid userId, CancellationToken cancellationToken);
 
 
     }

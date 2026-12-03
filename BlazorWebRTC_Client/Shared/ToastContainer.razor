@@ -1,0 +1,42 @@
+﻿@implements IDisposable
+@inject NotificationService NotificationService
+@inject NavigationManager Navigation
+
+@* Sağ alt köşede sabit duran bildirim alanı (sayfa kaysa da yerinde kalır) *@
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100;">
+    @foreach (var toast in NotificationService.Toasts)
+    {
+        @* "show" class'ı: Bootstrap JS'e gerek kalmadan görünür olsun *@
+        <div class="toast show shadow" role="alert">
+            <div class="toast-header">
+                <Avatar Url="@toast.SenderProfileUrl" Name="@toast.SenderName" Size="24" />
+                <strong class="ms-2 me-auto">@toast.SenderName</strong>
+                <small class="text-muted">şimdi</small>
+                <button type="button" class="btn-close" @onclick="() => NotificationService.Dismiss(toast.Id)"></button>
+            </div>
+
+            @* Mesaja tıklayınca sohbeti aç *@
+            <div class="toast-body" style="cursor: pointer;" @onclick="() => Open(toast)">
+                💬 @toast.Preview
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        NotificationService.Changed += OnChanged;
+    }
+
+    private void Open(ToastItem toast)
+    {
+        NotificationService.Dismiss(toast.Id);
+        Navigation.NavigateTo($"/chat/{toast.SenderUserId}");
+    }
+
+    // Olay SignalR'dan geliyor → ekranı elle yenile
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => NotificationService.Changed -= OnChanged;
+}

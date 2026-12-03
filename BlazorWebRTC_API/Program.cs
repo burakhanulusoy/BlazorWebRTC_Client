@@ -1,4 +1,7 @@
 ﻿using BlazorWebRTC_API.CustomMiddlewares;
+using BlazorWebRTC_API.Hubs;
+using BlazorWebRTC_API.Notifiers;
+using BlazorWebRTC_Application.Contracts;
 using BlazorWebRTC_Application.Extensions;
 using BlazorWebRTC_Infrastructure.Extensions;
 using BlazorWebRTC_Persistence.Extensions;
@@ -15,7 +18,7 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
-
+builder.Services.AddSignalR();
 
 builder.Services.AddCors(options =>
 {
@@ -27,6 +30,8 @@ builder.Services.AddCors(options =>
               .AllowCredentials();
     });
 });
+builder.Services.AddScoped<IChatNotifier, ChatNotifier>();
+
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -52,5 +57,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-
+// Hub'ın adresi: https://localhost:7170/hubs/user
+app.MapHub<UserHub>("/hubs/user");
 app.Run();

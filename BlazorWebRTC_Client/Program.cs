@@ -6,37 +6,37 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
-
-// App bileşenini index.html'deki <div id="app"> içine yerleştir
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-// API adresini wwwroot/appsettings.json'dan oku, yoksa uygulama net bir hatayla dursun
 var apiBaseUrl = builder.Configuration["ApiBaseUrl"]
     ?? throw new InvalidOperationException("ApiBaseUrl ayarı bulunamadı (wwwroot/appsettings.json).");
 
 // Token deposu
 builder.Services.AddScoped<TokenStorage>();
 
-// HttpClient'ı AuthTokenHandler ile birlikte oluşturuyoruz.
-// Zincir: HttpClient → AuthTokenHandler (token ekler) → HttpClientHandler (isteği gerçekten gönderir) → API
+// HttpClient → AuthTokenHandler (token ekler, 401'de çıkış yaptırır) → API
 builder.Services.AddScoped(sp =>
 {
     var handler = new AuthTokenHandler(
         sp.GetRequiredService<TokenStorage>(),
         sp.GetRequiredService<NavigationManager>())
     {
-        InnerHandler = new HttpClientHandler()   // zincirin son halkası: isteği ağ üzerinden gönderen asıl parça
+        InnerHandler = new HttpClientHandler()
     };
 
     return new HttpClient(handler) { BaseAddress = new Uri(apiBaseUrl) };
 });
 
-// API servisleri (sayfalarda @inject ile kullanacağız)
+// API servisleri
 builder.Services.AddScoped<AuthApi>();
 builder.Services.AddScoped<UserApi>();
 builder.Services.AddScoped<FriendRequestApi>();
 builder.Services.AddScoped<FriendApi>();
+builder.Services.AddScoped<MessageApi>();
 
+// Anlık işler (SignalR) ve bildirimler
+builder.Services.AddScoped<PresenceService>();
+builder.Services.AddScoped<NotificationService>();   // YENİ
 
 await builder.Build().RunAsync();

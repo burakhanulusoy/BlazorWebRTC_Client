@@ -1,0 +1,211 @@
+﻿@page "/messages"
+@implements IDisposable
+@inject MessageApi MessageApi
+@inject AuthApi AuthApi
+@inject PresenceService PresenceService
+@inject NavigationManager Navigation
+
+@* ---------- BAŞLIK + ARAMA + YENİ SOHBET ---------- *@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <h3 class="mb-0">Mesajlar</h3>
+    <div class="d-flex gap-2">
+        <input class="form-control" style="max-width:250px" placeholder="Sohbetlerde ara..."
+               @bind="searchText" @bind:event="oninput" />
+        @* Yeni sohbet = arkadaş listesinden birini seçmek *@
+        <a href="/friends" class="btn btn-primary text-nowrap">+ Yeni Sohbet</a>
+    </div>
+</div>
+
+@if (conversations is null)
+{
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+}
+else if (conversations.Count == 0)
+{
+    @* Hiç sohbet yoksa *@
+    <div class="text-center py-5">
+        <div class="fs-1">💬</div>
+        <p class="text-muted">Henüz kimseyle mesajlaşmadınız.</p>
+        <a href="/friends" class="btn btn-primary">Arkadaşlarına mesaj gönder</a>
+    </div>
+}
+else if (!FilteredConversations.Any())
+{
+    <p class="text-muted text-center py-5">Aramanızla eşleşen sohbet yok.</p>
+}
+else
+{
+    <div class="list-group shadow-sm">
+        @foreach (var conversation in FilteredConversations)
+        {
+            var hasUnread = conversation.UnreadCount > 0;
+            var isTyping = typingFriendIds.Contains(conversation.FriendUserId);
+
+            @* Satırın tamamı tıklanabilir link: sohbeti açar *@
+            <a href="/chat/@conversation.FriendUserId"
+               class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3 @(hasUnread ? "bg-primary-subtle" : "")">
+
+                <Avatar Url="@conversation.ProfileUrl" Name="@conversation.FullName" Size="52"
+                        IsOnline="@PresenceService.IsOnline(conversation.FriendUserId)" />
+
+                @* min-width: 0 → uzun mesajlar "..." ile kesilebilsin (flex içinde text-truncate için gerekli) *@
+                <div class="flex-grow-1" style="min-width: 0;">
+
+                    @* Üst satır: ad ve zaman *@
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="@(hasUnread ? "fw-bold" : "fw-semibold") text-truncate">@conversation.FullName</span>
+                        <small class="ms-2 text-nowrap @(hasUnread ? "text-primary fw-semibold" : "text-muted")">
+                            @TimeAgo.ChatTime(conversation.LastMessageSentAt)
+                        </small>
+                    </div>
+
+                    @* Alt satır: son mesaj (ya da "yazıyor...") ve okunmamış sayısı *@
+                    <div class="d-flex justify-content-between align-items-center">
+                        @if (isTyping)
+                        {
+                            <small class="text-primary fst-italic">yazıyor...</small>
+                        }
+                        else
+                        {
+                            <small class="text-truncate @(hasUnread ? "text-dark fw-semibold" : "text-muted")">
+                                @if (conversation.IsLastMessageMine)
+                                {
+                                    <span class="text-muted">Sen: </span>
+                                }
+                                @conversation.LastMessage
+                            </small>
+                        }
+
+                        @if (hasUnread)
+                        {
+                            <span class="badge rounded-pill text-bg-primary ms-2">
+                                @(conversation.UnreadCount > 99 ? "99+" : conversation.UnreadCount.ToString())
+                            </span>
+                        }
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private List<ConversationItem>? conversations;
+    private string searchText = string.Empty;
+
+    // "yazıyor..." gösterilen arkadaşlar ve her biri için 3 sn'lik zamanlayıcı
+    private readonly HashSet<Guid> typingFriendIds = new();
+    private readonly Dictionary<Guid, CancellationTokenSource> typingTimeouts = new();
+
+    // Arama filtresi (sıralama API'den zaten "en son konuşulan en üstte" geliyor)
+    private IEnumerable<ConversationItem> FilteredConversations =>
+        (conversations ?? new()).Where(c =>
+            string.IsNullOrWhiteSpace(searchText) ||
+            c.FullName.Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
+            c.UserName.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await AuthApi.IsLoggedInAsync())
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        // Canlı güncellemeler
+        PresenceService.MessageReceived += OnMessageReceived;
+        PresenceService.FriendTyping += OnFriendTyping;
+        PresenceService.Changed += OnPresenceChanged;
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await MessageApi.GetConversationsAsync();
+        conversations = result.Data ?? new();
+    }
+
+    // ---------- YENİ MESAJ GELDİ ----------
+    // Listeyi API'den baştan çekmek yerine sadece ilgili satırı güncelliyoruz (daha hızlı, ekran zıplamaz)
+    private async void OnMessageReceived(MessageItem message)
+    {
+        if (conversations is null) return;
+
+        var existing = conversations.FirstOrDefault(c => c.FriendUserId == message.SenderUserId);
+
+        if (existing is null)
+        {
+            // Bu kişiyle ilk mesaj (listede satırı yok) → listeyi API'den yeniden çek
+            await LoadAsync();
+        }
+        else
+        {
+            // Satırı güncelle: son mesaj, zaman, okunmamış +1.
+            // Record değiştirilemez olduğu için "with" ile yeni kopya oluşturuyoruz.
+            var updated = existing with
+            {
+                LastMessage = message.Content,
+                LastMessageSentAt = message.SentAt,
+                IsLastMessageMine = false,
+                UnreadCount = existing.UnreadCount + 1
+            };
+
+            // Eskisini çıkar, güncel halini EN ÜSTE koy (en son konuşulan en üstte)
+            conversations.Remove(existing);
+            conversations.Insert(0, updated);
+        }
+
+        // Mesaj geldiyse artık yazmıyor
+        StopTyping(message.SenderUserId);
+
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // ---------- ARKADAŞ YAZIYOR ----------
+    // Sohbet ekranındaki mantığın aynısı, ama her arkadaş için ayrı zamanlayıcı
+    private async void OnFriendTyping(Guid friendId)
+    {
+        typingFriendIds.Add(friendId);
+        await InvokeAsync(StateHasChanged);
+
+        // Bu arkadaşın önceki zamanlayıcısını iptal et, 3 sn'yi baştan başlat
+        if (typingTimeouts.TryGetValue(friendId, out var previous))
+            previous.Cancel();
+
+        var cts = new CancellationTokenSource();
+        typingTimeouts[friendId] = cts;
+
+        try
+        {
+            await Task.Delay(3000, cts.Token);
+            StopTyping(friendId);
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (TaskCanceledException)
+        {
+            // Yeni "yazıyor" sinyali geldi, süre baştan başladı
+        }
+    }
+
+    private void StopTyping(Guid friendId)
+    {
+        typingFriendIds.Remove(friendId);
+
+        if (typingTimeouts.Remove(friendId, out var cts))
+            cts.Cancel();
+    }
+
+    // Çevrimiçi noktaları güncellensin
+    private void OnPresenceChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        PresenceService.MessageReceived -= OnMessageReceived;
+        PresenceService.FriendTyping -= OnFriendTyping;
+        PresenceService.Changed -= OnPresenceChanged;
+
+        foreach (var cts in typingTimeouts.Values)
+            cts.Cancel();
+    }
+}

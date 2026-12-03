@@ -66,9 +66,27 @@ namespace BlazorWebRTC_Application.Extensions
                 };
 
 
+                opt.Events = new JwtBearerEvents
+                {
+                    // Her istekte token okunmadan önce çalýþýr
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        var path = context.HttpContext.Request.Path;
 
+                        // Sadece hub isteklerinde adresteki token'ý kullan
+                        // (normal API istekleri zaten Authorization baþlýðýyla geliyor)
+                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                            context.Token = accessToken;
+
+                        return Task.CompletedTask;
+                    }
+                };
 
             });
+
+
+
 
 
 

@@ -1,8 +1,23 @@
 ﻿@inherits LayoutComponentBase
+@inject PresenceService PresenceService
+@inject NotificationService NotificationService
 
 <Header />
 
-@* container: içeriği ortalar ve kenarlardan boşluk bırakır, py-4: üst-alt boşluk *@
 <main class="container py-4">
     @Body
 </main>
+
+@* Bildirim kutuları: her sayfada görünsün diye layout'ta *@
+<ToastContainer />
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        // 1) Hub bağlantısı (çevrimiçi durumu, mesajlar, yazıyor, okundu)
+        await PresenceService.InitializeAsync();
+
+        // 2) Bildirimler (okunmamış sayısı, ses, bildirim kutuları)
+        await NotificationService.InitializeAsync();
+    }
+}

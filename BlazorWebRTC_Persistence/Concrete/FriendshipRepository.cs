@@ -1,4 +1,4 @@
-using BlazorWebRTC_Application.Contracts;
+ï»¿using BlazorWebRTC_Application.Contracts;
 using BlazorWebRTC_Application.Features.Results.FriendRequestResults;
 using BlazorWebRTC_Application.Features.Results.FriendResults;
 using BlazorWebRTC_Domain.Entities;
@@ -9,7 +9,7 @@ namespace BlazorWebRTC_Persistence.Concrete
 {
     public class FriendshipRepository(AppDbContext _context) : IFriendshipRepository
     {
-        // Ýki kullanýcýnýn da içinde olduðu bir UserFriend kaydý var mý?
+        // Ä°ki kullanÄ±cÄ±nÄ±n da iÃ§inde olduÄŸu bir UserFriend kaydÄ± var mÄ±?
         public Task<bool> AreFriendsAsync(Guid firstUserId, Guid secondUserId, CancellationToken cancellationToken)
         {
             return _context.UserFriends
@@ -20,7 +20,7 @@ namespace BlazorWebRTC_Persistence.Concrete
 
 
 
-        // A ? B ya da B ? A yönünde bekleyen istek var mý?
+        // A ? B ya da B ? A yÃ¶nÃ¼nde bekleyen istek var mÄ±?
         public Task<bool> HasPendingRequestBetweenAsync(Guid firstUserId, Guid secondUserId, CancellationToken cancellationToken)
         {
             return _context.Requests
@@ -38,18 +38,18 @@ namespace BlazorWebRTC_Persistence.Concrete
 
 
 
-        // Bana gönderilmiþ ve hâlâ bekleyen istekler, en yenisi en üstte
+        // Bana gÃ¶nderilmiÅŸ ve hÃ¢lÃ¢ bekleyen istekler, en yenisi en Ã¼stte
         public async Task<List<GetIncomingFriendRequestsQueryResult>> GetIncomingPendingRequestsAsync(Guid receiverUserId, CancellationToken cancellationToken)
         {
             return await _context.Requests
                 .AsNoTracking()
-                .Where(r => r.ReceiverUserId == receiverUserId           // alýcý benim
-                         && r.Status == RequestStatus.Pending)           // ve henüz cevaplanmamýþ
-                .OrderByDescending(r => r.CreatedAt)                     // en yeni istek en üstte
+                .Where(r => r.ReceiverUserId == receiverUserId           // alÄ±cÄ± benim
+                         && r.Status == RequestStatus.Pending)           // ve henÃ¼z cevaplanmamÄ±ÅŸ
+                .OrderByDescending(r => r.CreatedAt)                     // en yeni istek en Ã¼stte
                 .Select(r => new GetIncomingFriendRequestsQueryResult(
                     r.Id,
                     r.SenderUserId,
-                    r.SenderUser.UserName!,                              // gönderenin bilgileri
+                    r.SenderUser.UserName!,                              // gÃ¶nderenin bilgileri
                     r.SenderUser.FullName,                               // (EF otomatik JOIN yapar, Include gerekmez)
                     r.SenderUser.ProfileUrl,
                     r.CreatedAt))
@@ -58,18 +58,18 @@ namespace BlazorWebRTC_Persistence.Concrete
 
 
 
-        // Ýsteði getir (AsNoTracking yok, çünkü üzerinde deðiþiklik yapacaðýz)
+        // Ä°steÄŸi getir (AsNoTracking yok, Ã§Ã¼nkÃ¼ Ã¼zerinde deÄŸiÅŸiklik yapacaÄŸÄ±z)
         public Task<Request?> GetRequestByIdAsync(Guid requestId, CancellationToken cancellationToken)
         {
             return _context.Requests.FirstOrDefaultAsync(r => r.Id == requestId, cancellationToken);
         }
 
-        // Kabul: istek "Accepted" olur + iki kiþi arasýnda arkadaþlýk kaydý oluþur
+        // Kabul: istek "Accepted" olur + iki kiÅŸi arasÄ±nda arkadaÅŸlÄ±k kaydÄ± oluÅŸur
         public async Task AcceptRequestAsync(Request request, CancellationToken cancellationToken)
         {
             request.Status = RequestStatus.Accepted;
 
-            // Arkadaþlýða eklenecek iki kullanýcýyý getir (gönderen + alýcý)
+            // ArkadaÅŸlÄ±ÄŸa eklenecek iki kullanÄ±cÄ±yÄ± getir (gÃ¶nderen + alÄ±cÄ±)
             var users = await _context.Users
                 .Where(u => u.Id == request.SenderUserId || u.Id == request.ReceiverUserId)
                 .ToListAsync(cancellationToken);
@@ -77,7 +77,7 @@ namespace BlazorWebRTC_Persistence.Concrete
             var friendship = new UserFriend { Users = users };
             await _context.UserFriends.AddAsync(friendship, cancellationToken);
 
-            // Tek SaveChanges = ya ikisi birden kaydedilir ya hiçbiri
+            // Tek SaveChanges = ya ikisi birden kaydedilir ya hiÃ§biri
             await _context.SaveChangesAsync(cancellationToken);
         }
 
@@ -88,25 +88,25 @@ namespace BlazorWebRTC_Persistence.Concrete
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        // Benim gönderdiðim ve hâlâ bekleyen istekler, en yenisi en üstte
+        // Benim gÃ¶nderdiÄŸim ve hÃ¢lÃ¢ bekleyen istekler, en yenisi en Ã¼stte
         public async Task<List<GetOutgoingFriendRequestsQueryResult>> GetOutgoingPendingRequestsAsync(Guid senderUserId, CancellationToken cancellationToken)
         {
             return await _context.Requests
                 .AsNoTracking()
-                .Where(r => r.SenderUserId == senderUserId           // gönderen benim
-                         && r.Status == RequestStatus.Pending)       // ve henüz cevaplanmamýþ
+                .Where(r => r.SenderUserId == senderUserId           // gÃ¶nderen benim
+                         && r.Status == RequestStatus.Pending)       // ve henÃ¼z cevaplanmamÄ±ÅŸ
                 .OrderByDescending(r => r.CreatedAt)
                 .Select(r => new GetOutgoingFriendRequestsQueryResult(
                     r.Id,
                     r.ReceiverUserId,
-                    r.ReceiverUser.UserName!,                        // alýcýnýn bilgileri
+                    r.ReceiverUser.UserName!,                        // alÄ±cÄ±nÄ±n bilgileri
                     r.ReceiverUser.FullName,
                     r.ReceiverUser.ProfileUrl,
                     r.CreatedAt))
                 .ToListAsync(cancellationToken);
         }
 
-        // Geri çekme: isteði tamamen sil
+        // Geri Ã§ekme: isteÄŸi tamamen sil
         public async Task CancelRequestAsync(Request request, CancellationToken cancellationToken)
         {
             _context.Requests.Remove(request);
@@ -115,14 +115,14 @@ namespace BlazorWebRTC_Persistence.Concrete
 
 
 
-        // Benim bulunduðum arkadaþlýk kayýtlarýndaki "diðer kiþi"leri getir
+        // Benim bulunduÄŸum arkadaÅŸlÄ±k kayÄ±tlarÄ±ndaki "diÄŸer kiÅŸi"leri getir
         public async Task<List<GetFriendsQueryResult>> GetFriendsAsync(Guid userId, CancellationToken cancellationToken)
         {
             return await _context.UserFriends
                 .AsNoTracking()
-                .Where(f => f.Users.Any(u => u.Id == userId))                 // içinde ben olan arkadaþlýklar
+                .Where(f => f.Users.Any(u => u.Id == userId))                 // iÃ§inde ben olan arkadaÅŸlÄ±klar
                 .SelectMany(f => f.Users
-                    .Where(u => u.Id != userId)                               // her kayýttan benim dýþýmdaki kiþi
+                    .Where(u => u.Id != userId)                               // her kayÄ±ttan benim dÄ±ÅŸÄ±mdaki kiÅŸi
                     .Select(u => new { Friend = u, f.CreatedAt }))
                 .OrderBy(x => x.Friend.UserName)                              // alfabetik
                 .Select(x => new GetFriendsQueryResult(
@@ -134,7 +134,7 @@ namespace BlazorWebRTC_Persistence.Concrete
                 .ToListAsync(cancellationToken);
         }
 
-        // Ýki kiþi arasýndaki arkadaþlýk kaydýný getir (AsNoTracking yok, çünkü silebiliriz)
+        // Ä°ki kiÅŸi arasÄ±ndaki arkadaÅŸlÄ±k kaydÄ±nÄ± getir (AsNoTracking yok, Ã§Ã¼nkÃ¼ silebiliriz)
         public Task<UserFriend?> GetFriendshipAsync(Guid firstUserId, Guid secondUserId, CancellationToken cancellationToken)
         {
             return _context.UserFriends
@@ -142,7 +142,7 @@ namespace BlazorWebRTC_Persistence.Concrete
                                        && f.Users.Any(u => u.Id == secondUserId), cancellationToken);
         }
 
-        // Arkadaþlýk kaydýný sil (AppUserUserFriend ara tablosundaki satýrlar da otomatik silinir)
+        // ArkadaÅŸlÄ±k kaydÄ±nÄ± sil (AppUserUserFriend ara tablosundaki satÄ±rlar da otomatik silinir)
         public async Task RemoveFriendshipAsync(UserFriend friendship, CancellationToken cancellationToken)
         {
             _context.UserFriends.Remove(friendship);
@@ -152,7 +152,15 @@ namespace BlazorWebRTC_Persistence.Concrete
 
 
 
-
+        // Sadece arkadaÅŸlarÄ±n Id'leri (isim, resim vb. gerekmiyor â†’ hafif sorgu)
+        public Task<List<Guid>> GetFriendIdsAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            return _context.UserFriends
+                .AsNoTracking()
+                .Where(f => f.Users.Any(u => u.Id == userId))                       // iÃ§inde ben olan arkadaÅŸlÄ±klar
+                .SelectMany(f => f.Users.Where(u => u.Id != userId).Select(u => u.Id))   // karÅŸÄ± taraf
+                .ToListAsync(cancellationToken);
+        }
 
 
     }

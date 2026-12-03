@@ -156,6 +156,9 @@ namespace BlazorWebRTC_Persistence.Migrations
                     b.Property<Guid>("MessageRoomId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AppUserId");

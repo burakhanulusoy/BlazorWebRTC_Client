@@ -22,6 +22,58 @@
     </div>
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Verilen kutuyu en alta kaydırır (yeni mesaj gelince)
+        window.scrollToBottom = (element) => {
+            if (element) element.scrollTop = element.scrollHeight;
+        };
+    </script>
+
+
+    <script>
+        // Verilen kutuyu en alta kaydırır (sohbette yeni mesaj gelince)
+        window.scrollToBottom = (element) => {
+            if (element) element.scrollTop = element.scrollHeight;
+        };
+
+        // Sekme başlığını değiştirir: "(3) Friendship App"
+        window.setDocumentTitle = (title) => {
+            document.title = title;
+        };
+
+        // Bildirim sesi: Ses dosyası YOK, tarayıcının ses motoru (Web Audio API) ile üretiliyor.
+        // İki kısa nota art arda çalınıyor (ding → dong), sesi yumuşak açılıp kapanıyor.
+        window.playNotificationSound = () => {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+
+            // Ses motorunu bir kere oluştur, sonra hep onu kullan
+            window._notificationAudio = window._notificationAudio || new AudioCtx();
+            const ctx = window._notificationAudio;
+            if (ctx.state === "suspended") ctx.resume();
+
+            const now = ctx.currentTime;
+
+            // [frekans (Hz), başlama gecikmesi (sn)] → 880 Hz (La), 0.12 sn sonra 1318 Hz (Mi)
+            [[880, 0], [1318.5, 0.12]].forEach(([frequency, delay]) => {
+                const oscillator = ctx.createOscillator();   // ton üretici
+                const gain = ctx.createGain();               // ses seviyesi
+
+                oscillator.type = "sine";                    // yumuşak, temiz ton
+                oscillator.frequency.value = frequency;
+
+                // Ses seviyesi: sessiz → hızlıca yüksel → yavaşça sön (tıkırtısız, hoş bir ses)
+                gain.gain.setValueAtTime(0.0001, now + delay);
+                gain.gain.exponentialRampToValueAtTime(0.25, now + delay + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.35);
+
+                oscillator.connect(gain).connect(ctx.destination);
+                oscillator.start(now + delay);
+                oscillator.stop(now + delay + 0.4);
+            });
+        };
+    </script>
+
 
 </body>
 

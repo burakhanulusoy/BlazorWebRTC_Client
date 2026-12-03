@@ -25,7 +25,7 @@ namespace BlazorWebRTC_Persistence.Extensions
 
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IFriendshipRepository, FriendshipRepository>();
-
+            services.AddScoped<IMessageRepository, MessageRepository>();
             return services;
         }
     }

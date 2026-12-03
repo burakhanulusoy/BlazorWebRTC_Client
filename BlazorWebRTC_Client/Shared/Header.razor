@@ -1,18 +1,14 @@
-﻿@using BlazorWebRTC_Client.Models
-@using BlazorWebRTC_Client.Services
-@using BlazorWebRTC_Client.Services.Api
-@implements IDisposable
+﻿@implements IDisposable
 @inject AuthApi AuthApi
 @inject TokenStorage TokenStorage
+@inject NotificationService NotificationService
 @inject NavigationManager Navigation
 
-@* Bootstrap navbar: koyu renk, geniş ekranda yatay, mobilde açılır menü *@
 <nav class="navbar navbar-expand-md navbar-dark bg-primary shadow-sm">
     <div class="container">
 
         <a class="navbar-brand fw-bold" href="/">Friendship App</a>
 
-        @* Mobilde menüyü açıp kapatan hamburger butonu *@
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
             <span class="navbar-toggler-icon"></span>
         </button>
@@ -21,10 +17,8 @@
 
             @if (currentUser is not null)
             {
-                @* GİRİŞ YAPILMIŞSA: menü linkleri (soldaki) *@
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
-                        @* NavLink: aktif sayfadaysa otomatik "active" class'ı alır *@
                         <NavLink class="nav-link" href="/users">Keşfet</NavLink>
                     </li>
                     <li class="nav-item">
@@ -33,10 +27,21 @@
                     <li class="nav-item">
                         <NavLink class="nav-link" href="/friends">Arkadaşlarım</NavLink>
                     </li>
-                    @* İstekler ve Arkadaşlarım sayfalarını sonraki adımlarda ekleyeceğiz *@
+                    <li class="nav-item">
+                        @* YENİ: Mesajlar + okunmamış rozeti *@
+                        <NavLink class="nav-link d-flex align-items-center gap-1" href="/messages">
+                            Mesajlar
+                            @if (NotificationService.UnreadCount > 0)
+                            {
+                                @* 99'dan fazlaysa "99+" yaz, rozet taşmasın *@
+                                <span class="badge rounded-pill text-bg-danger">
+                                    @(NotificationService.UnreadCount > 99 ? "99+" : NotificationService.UnreadCount.ToString())
+                                </span>
+                            }
+                        </NavLink>
+                    </li>
                 </ul>
 
-                @* Sağ taraf: profil açılır menüsü *@
                 <div class="dropdown">
                     <button class="btn btn-primary d-flex align-items-center gap-2 dropdown-toggle"
                             type="button" data-bs-toggle="dropdown">
@@ -52,7 +57,6 @@
             }
             else
             {
-                @* GİRİŞ YAPILMAMIŞSA: giriş ve kayıt butonları *@
                 <div class="ms-auto d-flex gap-2">
                     <a href="/login" class="btn btn-outline-light">Giriş Yap</a>
                     <a href="/register" class="btn btn-light text-primary">Kayıt Ol</a>
@@ -68,27 +72,30 @@
 
     protected override async Task OnInitializedAsync()
     {
-        // 1) Açılışta kullanıcı bilgisini yükle
         currentUser = await AuthApi.GetCurrentUserAsync();
 
-        // 2) Token değiştiğinde (giriş/çıkış) haber alabilmek için olaya abone ol
         TokenStorage.TokenChanged += OnTokenChanged;
+        NotificationService.Changed += OnNotificationsChanged;   // YENİ: rozet güncellensin
     }
 
-    // Token değişince çağrılır → kullanıcıyı tekrar oku ve ekranı yenile
     private async void OnTokenChanged()
     {
         currentUser = await AuthApi.GetCurrentUserAsync();
-        // Olay Blazor'un kendi akışı dışından geldiği için ekranı elle yeniliyoruz
         await InvokeAsync(StateHasChanged);
     }
 
+    // Okunmamış sayısı değişince rozeti yenile
+    private void OnNotificationsChanged() => InvokeAsync(StateHasChanged);
+
     private async Task LogoutAsync()
     {
-        await AuthApi.LogoutAsync();      // token silinir → TokenChanged tetiklenir → header güncellenir
+        await AuthApi.LogoutAsync();
         Navigation.NavigateTo("/login");
     }
 
-    // Component ekrandan kalkarken aboneliği bırak (bellek sızıntısını önler)
-    public void Dispose() => TokenStorage.TokenChanged -= OnTokenChanged;
+    public void Dispose()
+    {
+        TokenStorage.TokenChanged -= OnTokenChanged;
+        NotificationService.Changed -= OnNotificationsChanged;
+    }
 }
