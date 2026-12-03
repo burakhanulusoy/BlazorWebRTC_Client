@@ -1,0 +1,366 @@
+﻿/* ======================================================================
+   KISA BİLGİ MESAJI
+   ====================================================================== */
+.status-toast {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1300;
+    max-width: 92vw;
+}
+
+/* ======================================================================
+   ÇALIYOR EKRANI
+   ====================================================================== */
+.ringing-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(4px);
+}
+
+.ringing-card {
+    padding: 40px 56px;
+    border-radius: 24px;
+    background: linear-gradient(160deg, #1e293b, #0f172a);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.ring-pulse {
+    animation: ring-pulse 1.5s ease-out infinite;
+}
+
+@keyframes ring-pulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+    }
+
+    100% {
+        box-shadow: 0 0 0 30px rgba(34, 197, 94, 0);
+    }
+}
+
+/* ======================================================================
+   GÖRÜŞME EKRANI: ORTAK
+   (Aşağıdaki kurallar BİLGİSAYAR için. Telefon farkları en alttaki @media bloğunda.)
+   ====================================================================== */
+.call-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1199;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(4px);
+}
+
+.call-screen {
+    position: fixed;
+    z-index: 1200;
+    background: #0f172a;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    transition: all 0.25s ease;
+}
+
+/* Pencere, karşı tarafın görüntü oranına göre şekillendiği için
+   "cover" burada neredeyse hiç kırpmadan pencereyi doldurur */
+.remote-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #0f172a;
+}
+
+.connecting-layer {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    background: linear-gradient(160deg, #1e293b, #0f172a);
+}
+
+/* ======================================================================
+   💻 BİLGİSAYAR: PENCERE GÖRÜNÜMÜ
+   ====================================================================== */
+
+/* Karşı taraf YATAY (bilgisayar kamerası) → geniş pencere 16:9 */
+.mode-window {
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(960px, 94vw);
+    aspect-ratio: 16 / 9;
+    max-height: 88vh;
+    border-radius: 20px;
+}
+
+    /* Karşı taraf DİKEY (telefon) → uzun, dar pencere 9:16 */
+    .mode-window.remote-portrait {
+        width: auto;
+        height: min(88vh, 860px);
+        aspect-ratio: 9 / 16;
+    }
+
+/* ======================================================================
+   💻 BİLGİSAYAR: TAM EKRAN
+   Ekran yatay, karşı taraf dikey olabilir → görüntünün TAMAMI görünsün (contain)
+   ====================================================================== */
+.mode-fullscreen {
+    inset: 0;
+    border-radius: 0;
+}
+
+    .mode-fullscreen .remote-video {
+        object-fit: contain;
+    }
+
+/* ======================================================================
+   💻 BİLGİSAYAR: KÜÇÜK PENCERE
+   ====================================================================== */
+.mode-mini {
+    right: 20px;
+    bottom: 20px;
+    width: 320px;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    cursor: pointer;
+}
+
+    .mode-mini.remote-portrait {
+        width: 200px;
+        aspect-ratio: 9 / 16;
+    }
+
+    .mode-mini .local-video-wrapper {
+        display: none;
+    }
+
+.mini-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 24px 10px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: white;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.75), transparent);
+}
+
+/* ======================================================================
+   ÜST BAR, KENDİ GÖRÜNTÜM, ALT BUTONLAR (bilgisayar)
+   ====================================================================== */
+.call-topbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 18px 22px 40px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    color: white;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.6), transparent);
+}
+
+.view-btn {
+    width: 38px;
+    height: 38px;
+    border: none;
+    border-radius: 10px;
+    align-items: center;
+    justify-content: center;
+    display: inline-flex;
+    color: white;
+    background: rgba(255, 255, 255, 0.15);
+    transition: background 0.15s;
+}
+
+    .view-btn:hover {
+        background: rgba(255, 255, 255, 0.3);
+    }
+
+/* Bilgisayar kamerası yatay → kendi pencerem de yatay, sağ altta */
+.local-video-wrapper {
+    position: absolute;
+    right: 18px;
+    bottom: 100px;
+    width: clamp(110px, 22%, 220px);
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    background: #1e293b;
+}
+
+.local-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* ayna görüntüsü */
+}
+
+.local-video-off {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.8rem;
+    text-align: center;
+    background: #1e293b;
+}
+
+.call-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 40px 0 22px;
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+}
+
+/* ======================================================================
+   YUVARLAK BUTONLAR
+   ====================================================================== */
+.call-btn {
+    width: 58px;
+    height: 58px;
+    border: none;
+    border-radius: 50%;
+    font-size: 1.4rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s, filter 0.15s;
+}
+
+    .call-btn:hover {
+        transform: scale(1.08);
+        filter: brightness(1.1);
+    }
+
+.call-btn-sm {
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
+}
+
+.call-btn-dark {
+    background: rgba(255, 255, 255, 0.18);
+    color: white;
+}
+
+.call-btn-light {
+    background: white;
+    color: #0f172a;
+}
+
+.call-btn-danger {
+    background: #ef4444;
+    color: white;
+}
+
+.call-btn-success {
+    background: #22c55e;
+    color: white;
+}
+
+/* ======================================================================
+   📱 TELEFON (768px'ten dar ekran)
+   Yukarıdaki bilgisayar kurallarının üzerine yazar.
+   ====================================================================== */
+@media (max-width: 767.98px) {
+
+    /* --- Çalıyor ekranı: kart ekrana yayılsın --- */
+    .ringing-card {
+        width: 100%;
+        padding: 36px 20px;
+    }
+
+    /* --- Pencere ve tam ekran → telefonda ikisi de TAM EKRAN --- */
+    .mode-window,
+    .mode-window.remote-portrait,
+    .mode-fullscreen {
+        inset: 0;
+        transform: none;
+        width: auto;
+        height: auto;
+        aspect-ratio: auto;
+        max-height: none;
+        border-radius: 0;
+    }
+
+        /* Karşı taraf bilgisayarsa (yatay) → tamamı görünsün, üstte/altta koyu boşluk kalsın */
+        .call-screen .remote-video,
+        .mode-fullscreen .remote-video {
+            object-fit: contain;
+        }
+
+    /* Karşı taraf da telefonsa (dikey) → ekranı doldursun (neredeyse hiç kırpılmaz) */
+    .call-screen.remote-portrait .remote-video {
+        object-fit: cover;
+    }
+
+    /* --- Kendi görüntüm: telefon kamerası dikey → dikey küçük pencere, SAĞ ÜSTTE --- */
+    .local-video-wrapper {
+        top: calc(84px + env(safe-area-inset-top));
+        bottom: auto;
+        right: 12px;
+        width: 26vw;
+        max-width: 120px;
+        aspect-ratio: 3 / 4;
+        border-radius: 10px;
+    }
+
+    /* --- Üst bar ve butonlar: iPhone çentiği ve alt çubuğu için boşluk --- */
+    .call-topbar {
+        padding: calc(14px + env(safe-area-inset-top)) 16px 36px;
+    }
+
+    .call-controls {
+        gap: 28px;
+        padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+
+    .call-btn {
+        width: 62px; /* telefonda parmakla basmak için biraz daha büyük */
+        height: 62px;
+    }
+
+    /* --- Küçük pencere (telefonda) --- */
+    .mode-mini {
+        right: 12px;
+        bottom: calc(12px + env(safe-area-inset-bottom));
+        width: 200px;
+        aspect-ratio: 16 / 9;
+    }
+
+        .mode-mini.remote-portrait {
+            width: 120px;
+            aspect-ratio: 9 / 16;
+        }
+
+        .mode-mini .mini-bar {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 16px 6px 6px;
+        }
+}

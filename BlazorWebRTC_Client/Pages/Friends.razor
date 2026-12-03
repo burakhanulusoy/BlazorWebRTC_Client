@@ -3,9 +3,9 @@
 @inject FriendApi FriendApi
 @inject AuthApi AuthApi
 @inject PresenceService PresenceService
+@inject CallService CallService
 @inject NavigationManager Navigation
 
-@* ---------- BAŞLIK + ARAMA ---------- *@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <h3 class="mb-0">
         Arkadaşlarım
@@ -28,7 +28,6 @@
 
 @if (friends is null)
 {
-    @* İlk yükleme *@
     <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
 }
 else if (friends.Count == 0)
@@ -47,17 +46,17 @@ else
     <div class="list-group shadow-sm">
         @foreach (var friend in FilteredFriends)
         {
+            var isOnline = PresenceService.IsOnline(friend.FriendUserId);
+
             <div class="list-group-item py-3">
                 <div class="d-flex flex-wrap align-items-center gap-3">
 
-                    @* Profil resmi + çevrimiçi noktası (yeşil/gri) *@
-                    <Avatar Url="@friend.ProfileUrl" Name="@friend.FullName" Size="48"
-                            IsOnline="@PresenceService.IsOnline(friend.FriendUserId)" />
+                    <Avatar Url="@friend.ProfileUrl" Name="@friend.FullName" Size="48" IsOnline="@isOnline" />
 
                     <div class="flex-grow-1">
                         <div class="fw-semibold">@friend.FullName</div>
                         <small class="text-muted">
-                            @if (PresenceService.IsOnline(friend.FriendUserId))
+                            @if (isOnline)
                             {
                                 <span class="text-success fw-semibold">● Çevrimiçi</span>
                             }
@@ -76,7 +75,6 @@ else
                     }
                     else if (confirmRemoveId == friend.FriendUserId)
                     {
-                        @* Onay adımı: "Çıkar"a basınca butonların yerine bu çıkar *@
                         <div class="d-flex align-items-center gap-2">
                             <small class="text-danger">Arkadaşlıktan çıkarılsın mı?</small>
                             <button class="btn btn-danger btn-sm" @onclick="() => RemoveAsync(friend)">Evet</button>
@@ -86,11 +84,16 @@ else
                     else
                     {
                         <div class="d-flex gap-2">
-                            @* Mesajlaşma ve WebRTC adımlarında çalışır hale gelecek *@
                             <a href="/chat/@friend.FriendUserId" class="btn btn-outline-primary btn-sm">Mesaj</a>
-                            <button class="btn btn-outline-success btn-sm" disabled title="Yakında">Ara</button>
 
-                            @* İlk tıklama silmez, sadece onay adımını açar *@
+                            @* YENİ: Görüntülü ara. Çevrimdışıysa ya da zaten bir aramadaysam pasif. *@
+                            <button class="btn btn-outline-success btn-sm"
+                                    disabled="@(!isOnline || CallService.State != CallState.Idle)"
+                                    title="@(isOnline ? "Görüntülü ara" : "Çevrimdışı")"
+                                    @onclick="() => CallService.StartCallAsync(friend.FriendUserId, friend.FullName, friend.ProfileUrl)">
+                                📹 Ara
+                            </button>
+
                             <button class="btn btn-outline-danger btn-sm" @onclick="() => confirmRemoveId = friend.FriendUserId">
                                 Çıkar
                             </button>
@@ -106,11 +109,10 @@ else
 @code {
     private List<FriendItem>? friends;
     private string searchText = string.Empty;
-    private Guid? confirmRemoveId;    // hangi arkadaş için "emin misiniz?" soruluyor
-    private Guid? busyFriendId;       // hangi arkadaş için işlem sürüyor
+    private Guid? confirmRemoveId;
+    private Guid? busyFriendId;
     private string? errorMessage;
 
-    // Arama filtresi + sıralama: ÖNCE çevrimiçiler, sonra isme göre alfabetik
     private IEnumerable<FriendItem> FilteredFriends =>
         (friends ?? new())
             .Where(f =>
@@ -128,8 +130,8 @@ else
             return;
         }
 
-        // Bir arkadaş çevrimiçi/çevrimdışı olunca bu sayfa kendini yenilesin
-        PresenceService.Changed += OnPresenceChanged;
+        PresenceService.Changed += OnStateChanged;
+        CallService.Changed += OnStateChanged;    // YENİ: arama durumu değişince "Ara" butonları güncellensin
 
         await LoadAsync();
     }
@@ -140,10 +142,8 @@ else
         friends = result.Data ?? new();
     }
 
-    // Olay SignalR'dan (Blazor'un kendi akışı dışından) geliyor → ekranı elle yeniliyoruz
-    private void OnPresenceChanged() => InvokeAsync(StateHasChanged);
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
 
-    // Onaydan sonra asıl çıkarma işlemi
     private async Task RemoveAsync(FriendItem friend)
     {
         errorMessage = null;
@@ -159,6 +159,9 @@ else
         busyFriendId = null;
     }
 
-    // Sayfadan çıkınca aboneliği bırak (bellek sızıntısı olmasın)
-    public void Dispose() => PresenceService.Changed -= OnPresenceChanged;
+    public void Dispose()
+    {
+        PresenceService.Changed -= OnStateChanged;
+        CallService.Changed -= OnStateChanged;
+    }
 }

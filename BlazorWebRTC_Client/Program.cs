@@ -35,8 +35,10 @@ builder.Services.AddScoped<FriendRequestApi>();
 builder.Services.AddScoped<FriendApi>();
 builder.Services.AddScoped<MessageApi>();
 
-// Anlık işler (SignalR) ve bildirimler
+// Anlık işler (SignalR), bildirimler ve görüntülü arama
 builder.Services.AddScoped<PresenceService>();
-builder.Services.AddScoped<NotificationService>();   // YENİ
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<WebRtcInterop>();
+builder.Services.AddScoped<CallService>();   // YENİ
 
 await builder.Build().RunAsync();

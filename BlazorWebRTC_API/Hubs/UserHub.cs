@@ -1,65 +1,73 @@
 ﻿using BlazorWebRTC_Application.Contracts;
+using BlazorWebRTC_Application.Features.Commands.CallCommands;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 namespace BlazorWebRTC_API.Hubs
 {
-    // Hub nedir? Client'larla sürekli açık kalan (WebSocket) bir bağlantı.
-    // REST'te client sorar, sunucu cevaplar. Hub'da ise sunucu da istediği an client'a mesaj gönderebilir.
-    //
-    // [Authorize]: Sadece geçerli token ile bağlanılabilir.
-    // Böylece Context.UserIdentifier = token'daki kullanıcı Id'si olur.
     [Authorize]
     public class UserHub(IPresenceTracker _presenceTracker,
-                         IFriendshipRepository _friendshipRepository) : Hub
+                         IFriendshipRepository _friendshipRepository,
+                         ICallTracker _callTracker,
+                         ISender _sender) : Hub   // YENİ: ISender = MediatR'ın "command gönder" arayüzü
     {
-        // Client'a gönderdiğimiz olayların isimleri. Client da aynı isimleri dinleyecek.
-        // Sabit olarak tutuyoruz ki iki tarafta yazım hatası olmasın.
-        public const string FriendOnlineEvent = "FriendOnline";     // bir arkadaşın çevrimiçi oldu
-        public const string FriendOfflineEvent = "FriendOffline";   // bir arkadaşın çevrimdışı oldu
-        public const string OnlineFriendsEvent = "OnlineFriends";   // bağlandığın anda çevrimiçi arkadaşların
-        public const string MessageReceivedEvent = "MessageReceived";   // yeni mesaj geldi
-        public const string FriendTypingEvent = "FriendTyping";         // arkadaşın yazıyor
-        public const string MessagesReadEvent = "MessagesRead";   // gönderdiğin mesajlar okundu
-        // Client hub'a bağlandığında otomatik çalışır
+        // ---------- Çevrimiçi durumu ----------
+        public const string FriendOnlineEvent = "FriendOnline";
+        public const string FriendOfflineEvent = "FriendOffline";
+        public const string OnlineFriendsEvent = "OnlineFriends";
+
+        // ---------- Mesajlaşma ----------
+        public const string MessageReceivedEvent = "MessageReceived";
+        public const string FriendTypingEvent = "FriendTyping";
+        public const string MessagesReadEvent = "MessagesRead";
+
+        // ---------- Görüntülü arama ----------
+        public const string IncomingCallEvent = "IncomingCall";
+        public const string CallAcceptedEvent = "CallAccepted";
+        public const string CallRejectedEvent = "CallRejected";
+        public const string CallEndedEvent = "CallEnded";
+        public const string ReceiveOfferEvent = "ReceiveOffer";
+        public const string ReceiveAnswerEvent = "ReceiveAnswer";
+        public const string ReceiveIceCandidateEvent = "ReceiveIceCandidate";
+
+        public const string CallRinging = "Ringing";
+        public const string CallOffline = "Offline";
+        public const string CallBusy = "Busy";
+        public const string CallNotFriend = "NotFriend";
+
+        // =====================================================================
+        // BAĞLANTI
+        // =====================================================================
+
         public override async Task OnConnectedAsync()
         {
             var userId = GetUserId();
 
-            // 1) Bu bağlantıyı kaydet. İlk bağlantısıysa "yeni çevrimiçi oldu"
             var becameOnline = _presenceTracker.UserConnected(userId, Context.ConnectionId);
-
-            // 2) Arkadaşlarının Id'leri
             var friendIds = await _friendshipRepository.GetFriendIdsAsync(userId, Context.ConnectionAborted);
 
-            // 3) Yeni çevrimiçi olduysa SADECE ARKADAŞLARINA haber ver
-            //    Clients.Users(...): token'daki Id'ye göre o kişilerin bütün açık bağlantılarına gönderir
             if (becameOnline && friendIds.Count > 0)
                 await Clients.Users(ToStrings(friendIds)).SendAsync(FriendOnlineEvent, userId);
 
-            // 4) Bağlanan kişiye: "şu an çevrimiçi olan arkadaşların bunlar"
-            //    Clients.Caller: sadece bu bağlantıya gönderir
             var onlineFriendIds = _presenceTracker.GetOnlineUsers(friendIds);
             await Clients.Caller.SendAsync(OnlineFriendsEvent, onlineFriendIds);
 
             await base.OnConnectedAsync();
         }
 
-        // Bağlantı koptuğunda (sekme kapandı, internet gitti, çıkış yapıldı) otomatik çalışır
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
             var userId = GetUserId();
 
-            // 1) Bağlantıyı sil. Son bağlantısıysa "çevrimdışı oldu"
             var becameOffline = _presenceTracker.UserDisconnected(userId, Context.ConnectionId);
 
-            // 2) Gerçekten çevrimdışı olduysa arkadaşlarına haber ver
-            //    (Bağlantı zaten koptuğu için Context.ConnectionAborted iptal edilmiş olur,
-            //     bu yüzden burada CancellationToken.None kullanıyoruz.)
             if (becameOffline)
             {
-                var friendIds = await _friendshipRepository.GetFriendIdsAsync(userId, CancellationToken.None);
+                // DEĞİŞTİ: Görüşmedeyken (ya da çalarken) düştüyse görüşmeyi bitir
+                await FinishCallAsync(userId, CancellationToken.None);
 
+                var friendIds = await _friendshipRepository.GetFriendIdsAsync(userId, CancellationToken.None);
                 if (friendIds.Count > 0)
                     await Clients.Users(ToStrings(friendIds)).SendAsync(FriendOfflineEvent, userId);
             }
@@ -67,25 +75,114 @@ namespace BlazorWebRTC_API.Hubs
             await base.OnDisconnectedAsync(exception);
         }
 
-        // CLIENT → HUB: "Şu arkadaşıma yazıyorum" sinyali.
-        // Kaydedilmez, sadece karşı tarafa anlık iletilir.
-        // Client bunu her tuşta değil, en fazla 2 saniyede bir çağıracak.
+        // =====================================================================
+        // MESAJLAŞMA
+        // =====================================================================
+
         public async Task Typing(Guid friendUserId)
         {
             var userId = GetUserId();
 
-            // Sadece arkadaşlara gönderilsin (rastgele birine "yazıyor" spam'i olmasın)
             if (!await _friendshipRepository.AreFriendsAsync(userId, friendUserId, Context.ConnectionAborted))
                 return;
 
-            // Clients.User: o kişinin bütün açık sekmelerine
             await Clients.User(friendUserId.ToString()).SendAsync(FriendTypingEvent, userId);
         }
 
-        // Token'daki kullanıcı Id'si (SignalR bunu NameIdentifier claim'inden, yani "sub"dan okuyor)
+        // =====================================================================
+        // GÖRÜNTÜLÜ ARAMA
+        // =====================================================================
+
+        public async Task<string> CallUser(Guid friendUserId)
+        {
+            var userId = GetUserId();
+
+            if (!await _friendshipRepository.AreFriendsAsync(userId, friendUserId, Context.ConnectionAborted))
+                return CallNotFriend;
+
+            if (!_presenceTracker.IsOnline(friendUserId))
+            {
+                // YENİ: Çevrimdışı birini aradı → giriş yapınca görsün diye cevapsız arama olarak kaydet
+                await _sender.Send(new RecordMissedCallCommand(userId, friendUserId), Context.ConnectionAborted);
+                return CallOffline;
+            }
+
+            if (!_callTracker.TryStartCall(userId, friendUserId))
+                return CallBusy;
+
+            await Clients.User(friendUserId.ToString()).SendAsync(IncomingCallEvent, userId);
+            return CallRinging;
+        }
+
+        public async Task AcceptCall(Guid callerId)
+        {
+            var userId = GetUserId();
+
+            if (!_callTracker.AreInCall(userId, callerId))
+                return;
+
+            _callTracker.MarkAccepted(userId);   // YENİ: artık "cevapsız" sayılmaz
+            await Clients.User(callerId.ToString()).SendAsync(CallAcceptedEvent, userId);
+        }
+
+        public async Task RejectCall(Guid callerId)
+        {
+            var userId = GetUserId();
+
+            if (!_callTracker.AreInCall(userId, callerId))
+                return;
+
+            // Reddetme → cevapsız arama kaydı YOK (bilerek reddetti)
+            _callTracker.EndCall(userId);
+            await Clients.User(callerId.ToString()).SendAsync(CallRejectedEvent, userId);
+        }
+
+        // DEĞİŞTİ: Kapat / İptal / Cevap yok (arayanın 30 sn zamanlayıcısı)
+        public Task EndCall() => FinishCallAsync(GetUserId(), Context.ConnectionAborted);
+
+        public async Task SendOffer(Guid peerId, string sdp)
+        {
+            var userId = GetUserId();
+            if (_callTracker.AreInCall(userId, peerId))
+                await Clients.User(peerId.ToString()).SendAsync(ReceiveOfferEvent, userId, sdp);
+        }
+
+        public async Task SendAnswer(Guid peerId, string sdp)
+        {
+            var userId = GetUserId();
+            if (_callTracker.AreInCall(userId, peerId))
+                await Clients.User(peerId.ToString()).SendAsync(ReceiveAnswerEvent, userId, sdp);
+        }
+
+        public async Task SendIceCandidate(Guid peerId, string candidate)
+        {
+            var userId = GetUserId();
+            if (_callTracker.AreInCall(userId, peerId))
+                await Clients.User(peerId.ToString()).SendAsync(ReceiveIceCandidateEvent, userId, candidate);
+        }
+
+        // =====================================================================
+        // YARDIMCILAR
+        // =====================================================================
+
+        // YENİ: Görüşmeyi bitirmenin ortak yolu (Kapat butonu ve bağlantı kopması aynı mantığı kullanıyor)
+        private async Task FinishCallAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            var ended = _callTracker.EndCall(userId);
+            if (ended is null)
+                return;
+
+            // Karşı tarafa "görüşme bitti" de
+            var peerId = ended.CallerId == userId ? ended.CalleeId : ended.CallerId;
+            await Clients.User(peerId.ToString()).SendAsync(CallEndedEvent, userId);
+
+            // Hiç açılmadan bittiyse → cevapsız arama
+            if (!ended.WasAccepted)
+                await _sender.Send(new RecordMissedCallCommand(ended.CallerId, ended.CalleeId), cancellationToken);
+        }
+
         private Guid GetUserId() => Guid.Parse(Context.UserIdentifier!);
 
-        // Clients.Users string listesi istiyor
         private static List<string> ToStrings(IEnumerable<Guid> ids) => ids.Select(id => id.ToString()).ToList();
     }
 }

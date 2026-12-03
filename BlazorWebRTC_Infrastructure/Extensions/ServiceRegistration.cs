@@ -12,6 +12,8 @@ namespace BlazorWebRTC_Infrastructure.Extensions
             services.AddScoped<ICurrentUserService, CurrentUserService>();
             // Singleton: tek bir liste, bütün baðlantýlar paylaþýyor
             services.AddSingleton<IPresenceTracker, PresenceTracker>();
+
+            services.AddSingleton<ICallTracker, CallTracker>();
             return services;
         }
     }

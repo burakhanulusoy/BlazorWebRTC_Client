@@ -1,0 +1,39 @@
+﻿@page "/camera-test"
+@implements IAsyncDisposable
+@inject WebRtcInterop WebRtc
+
+<h3>Kamera Testi</h3>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@* autoplay: görüntü gelince otomatik oynat
+   playsinline: telefonda tam ekrana geçmeden sayfa içinde oynat
+   muted: kendi sesimizi duymayalım (yankı olmasın) *@
+<video @ref="localVideo" autoplay playsinline muted
+       class="rounded shadow-sm bg-dark w-100" style="max-width: 480px; transform: scaleX(-1);"></video>
+
+<div class="mt-3 d-flex gap-2">
+    <button class="btn btn-primary" @onclick="StartAsync">Kamerayı Aç</button>
+    <button class="btn btn-outline-danger" @onclick="StopAsync">Kapat</button>
+</div>
+
+@code {
+    private ElementReference localVideo;
+    private ElementReference remoteVideo;   // bu testte kullanılmıyor
+    private string? error;
+
+    private async Task StartAsync()
+    {
+        error = await WebRtc.StartLocalMediaAsync();
+        if (error is null)
+            await WebRtc.AttachVideosAsync(localVideo, remoteVideo);
+    }
+
+    private Task StopAsync() => WebRtc.HangUpAsync();
+
+    // Sayfadan çıkınca kamerayı kapat (ışık açık kalmasın)
+    public async ValueTask DisposeAsync() => await WebRtc.HangUpAsync();
+}

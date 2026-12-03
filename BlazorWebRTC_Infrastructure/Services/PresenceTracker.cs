@@ -62,5 +62,15 @@ namespace BlazorWebRTC_Infrastructure.Services
                 return userIds.Where(_onlineUsers.ContainsKey).ToList();
             }
         }
+
+
+        public bool IsOnline(Guid userId)
+        {
+            lock (_lock)
+            {
+                return _onlineUsers.ContainsKey(userId);
+            }
+        }
+
     }
 }

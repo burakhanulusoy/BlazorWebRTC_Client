@@ -1,0 +1,219 @@
+﻿@implements IDisposable
+@inject CallService CallService
+
+@* ======================================================================
+   KISA BİLGİ MESAJI
+   ====================================================================== *@
+@if (CallService.StatusMessage is not null)
+{
+    <div class="status-toast">
+        <div class="alert alert-dark shadow py-2 px-4 mb-0">📞 @CallService.StatusMessage</div>
+    </div>
+}
+
+@* ======================================================================
+   ÇALIYOR
+   ====================================================================== *@
+@if (CallService.State is CallState.Outgoing or CallState.Incoming)
+{
+    <div class="ringing-screen">
+        <div class="ringing-card text-center text-white">
+
+            <div class="d-inline-block rounded-circle p-1 ring-pulse">
+                <Avatar Url="@CallService.PeerProfileUrl" Name="@CallService.PeerName" Size="110" />
+            </div>
+
+            <h3 class="mt-3 mb-1">@CallService.PeerName</h3>
+
+            @if (CallService.State == CallState.Outgoing)
+            {
+                <p class="text-white-50 mb-4">Aranıyor...</p>
+                <button class="call-btn call-btn-danger" title="İptal" @onclick="() => CallService.HangUpAsync()">✖</button>
+            }
+            else
+            {
+                <p class="text-white-50 mb-4">Sizi görüntülü arıyor...</p>
+                <div class="d-flex justify-content-center gap-5">
+                    <div>
+                        <button class="call-btn call-btn-danger" title="Reddet" @onclick="CallService.RejectAsync">✖</button>
+                        <div class="small text-white-50 mt-2">Reddet</div>
+                    </div>
+                    <div>
+                        <button class="call-btn call-btn-success" title="Kabul Et" @onclick="CallService.AcceptAsync">✔</button>
+                        <div class="small text-white-50 mt-2">Kabul Et</div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@* ======================================================================
+   GÖRÜŞME (bağlanıyor + görüşmede)
+   Görünüm (pencere/tam ekran/küçük) ve karşı tarafın yönü (dikey/yatay)
+   sadece CSS sınıflarıyla değişiyor. <video> elementleri hep aynı kalıyor.
+   Telefon/bilgisayar farkını CSS'teki @media kuralı ayarlıyor.
+   ====================================================================== *@
+else if (CallService.State is CallState.Connecting or CallState.InCall)
+{
+    @if (viewMode == ViewMode.Window)
+    {
+        <div class="call-backdrop"></div>
+    }
+
+    <div class="call-screen @ModeClass @(CallService.IsRemotePortrait ? "remote-portrait" : "")">
+
+        @* Karşı taraf. Küçük görünümdeyken tıklanınca büyür. *@
+        <video @ref="remoteVideo" class="remote-video" autoplay playsinline
+               @onclick="RestoreFromMini"></video>
+
+        @if (CallService.State == CallState.Connecting)
+        {
+            <div class="connecting-layer">
+                <Avatar Url="@CallService.PeerProfileUrl" Name="@CallService.PeerName" Size="@(viewMode == ViewMode.Mini ? 48 : 96)" />
+                <div class="mt-3 small">
+                    <span class="spinner-border spinner-border-sm me-2"></span>Bağlanıyor...
+                </div>
+            </div>
+        }
+
+        @* Kendi görüntüm (bilgisayarda sağ alt, telefonda sağ üst; küçük görünümde gizli) *@
+        <div class="local-video-wrapper">
+            <video @ref="localVideo" class="local-video" autoplay playsinline muted></video>
+            @if (!CallService.IsVideoEnabled)
+            {
+                <div class="local-video-off">📷 Kamera kapalı</div>
+            }
+        </div>
+
+        @if (viewMode == ViewMode.Mini)
+        {
+            @* ---------- KÜÇÜK GÖRÜNÜM ---------- *@
+            <div class="mini-bar">
+                <div class="text-truncate small fw-semibold">@CallService.PeerName · @StatusText</div>
+                <div class="d-flex gap-2 flex-shrink-0">
+                    <button class="call-btn call-btn-sm @(CallService.IsAudioEnabled ? "call-btn-dark" : "call-btn-light")"
+                            title="Mikrofon" @onclick="CallService.ToggleAudioAsync">
+                        @(CallService.IsAudioEnabled ? "🎤" : "🔇")
+                    </button>
+                    <button class="call-btn call-btn-sm call-btn-dark" title="Büyüt" @onclick="() => viewMode = ViewMode.Window">⤢</button>
+                    <button class="call-btn call-btn-sm call-btn-danger" title="Kapat" @onclick="() => CallService.HangUpAsync()">📞</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            @* ---------- ÜST BAR ---------- *@
+            <div class="call-topbar">
+                <div class="text-truncate">
+                    <div class="fw-semibold fs-5 text-truncate">@CallService.PeerName</div>
+                    <div class="small text-white-50">@StatusText</div>
+                </div>
+                <div class="d-flex gap-2 flex-shrink-0">
+                    <button class="view-btn" title="Küçült (görüşme devam ederken gezin)" @onclick="() => viewMode = ViewMode.Mini">—</button>
+
+                    @* Tam ekran butonu sadece bilgisayarda (telefonda zaten tam ekran).
+                       d-none: gizle, d-md-inline-flex: orta boy ekrandan (768px) itibaren göster *@
+                    <button class="view-btn d-none d-md-inline-flex"
+                            title="@(viewMode == ViewMode.FullScreen ? "Tam ekrandan çık" : "Tam ekran")"
+                            @onclick="ToggleFullScreen">
+                        @(viewMode == ViewMode.FullScreen ? "🗗" : "⛶")
+                    </button>
+                </div>
+            </div>
+
+            @* ---------- ALT BUTONLAR ---------- *@
+            <div class="call-controls">
+                <button class="call-btn @(CallService.IsAudioEnabled ? "call-btn-dark" : "call-btn-light")"
+                        title="@(CallService.IsAudioEnabled ? "Mikrofonu kapat" : "Mikrofonu aç")"
+                        @onclick="CallService.ToggleAudioAsync">
+                    @(CallService.IsAudioEnabled ? "🎤" : "🔇")
+                </button>
+
+                <button class="call-btn @(CallService.IsVideoEnabled ? "call-btn-dark" : "call-btn-light")"
+                        title="@(CallService.IsVideoEnabled ? "Kamerayı kapat" : "Kamerayı aç")"
+                        @onclick="CallService.ToggleVideoAsync">
+                    @(CallService.IsVideoEnabled ? "📹" : "🚫")
+                </button>
+
+                <button class="call-btn call-btn-danger" title="Görüşmeyi bitir" @onclick="() => CallService.HangUpAsync()">
+                    📞
+                </button>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private enum ViewMode { Window, FullScreen, Mini }
+    private ViewMode viewMode = ViewMode.Window;
+
+    private ElementReference localVideo;
+    private ElementReference remoteVideo;
+    private bool videosAttached;
+    private System.Threading.Timer? durationTimer;
+
+    private string ModeClass => viewMode switch
+    {
+        ViewMode.FullScreen => "mode-fullscreen",
+        ViewMode.Mini => "mode-mini",
+        _ => "mode-window"
+    };
+
+    // "Bağlanıyor..." ya da süre
+    private string StatusText
+    {
+        get
+        {
+            if (CallService.State != CallState.InCall || CallService.CallStartedAt is null)
+                return "Bağlanıyor...";
+
+            var elapsed = DateTime.UtcNow - CallService.CallStartedAt.Value;
+            return elapsed.TotalHours >= 1 ? elapsed.ToString(@"h\:mm\:ss") : elapsed.ToString(@"mm\:ss");
+        }
+    }
+
+    private void ToggleFullScreen() =>
+        viewMode = viewMode == ViewMode.FullScreen ? ViewMode.Window : ViewMode.FullScreen;
+
+    private void RestoreFromMini()
+    {
+        if (viewMode == ViewMode.Mini)
+            viewMode = ViewMode.Window;
+    }
+
+    protected override void OnInitialized()
+    {
+        CallService.Changed += OnChanged;
+
+        durationTimer = new System.Threading.Timer(_ =>
+        {
+            if (CallService.State == CallState.InCall)
+                InvokeAsync(StateHasChanged);
+        }, null, 1000, 1000);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var isCallScreenVisible = CallService.State is CallState.Connecting or CallState.InCall;
+
+        if (isCallScreenVisible && !videosAttached)
+        {
+            videosAttached = true;
+            await CallService.AttachVideosAsync(localVideo, remoteVideo);
+        }
+        else if (!isCallScreenVisible && videosAttached)
+        {
+            videosAttached = false;
+            viewMode = ViewMode.Window;
+        }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        CallService.Changed -= OnChanged;
+        durationTimer?.Dispose();
+    }
+}

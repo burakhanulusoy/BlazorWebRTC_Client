@@ -24,12 +24,19 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("BlazorWebRTC_Policy", policy =>
     {
-        policy.WithOrigins("https://localhost:7168")   // ← Client'ın adresi
+        // İzin verilen adresler: localhost + Visual Studio Dev Tunnels (*.devtunnels.ms)
+        // Canlıya çıkmayan, geliştirme amaçlı bir proje için uygun bir kural.
+        policy.SetIsOriginAllowed(origin =>
+        {
+            var host = new Uri(origin).Host;
+            return host == "localhost" || host.EndsWith(".devtunnels.ms");
+        })
               .AllowAnyHeader()
               .AllowAnyMethod()
-              .AllowCredentials();
+              .AllowCredentials();   // SignalR için gerekli
     });
 });
+
 builder.Services.AddScoped<IChatNotifier, ChatNotifier>();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle

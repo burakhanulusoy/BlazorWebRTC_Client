@@ -12,5 +12,8 @@
 
         // Verilen kullanıcılardan hangileri çevrimiçi? (ör. arkadaş listesinden çevrimiçi olanlar)
         List<Guid> GetOnlineUsers(IEnumerable<Guid> userIds);
+
+        // Bu kullanıcı şu an çevrimiçi mi?
+        bool IsOnline(Guid userId);
     }
 }

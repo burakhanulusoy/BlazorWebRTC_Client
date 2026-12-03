@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@inject CallService CallService
 @inject PresenceService PresenceService
 @inject NotificationService NotificationService
 
@@ -8,16 +9,21 @@
     @Body
 </main>
 
-@* Bildirim kutuları: her sayfada görünsün diye layout'ta *@
+@* Her sayfada görünsün diye layout'ta *@
 <ToastContainer />
+<CallOverlay />
 
 @code {
     protected override async Task OnInitializedAsync()
     {
-        // 1) Hub bağlantısı (çevrimiçi durumu, mesajlar, yazıyor, okundu)
+        // 1) Arama servisi: PresenceService'ten ÖNCE.
+        //    Çünkü hub bağlantısı oluşturulurken "ConnectionCreated" olayını yakalaması gerekiyor.
+        CallService.Initialize();
+
+        // 2) Hub bağlantısı
         await PresenceService.InitializeAsync();
 
-        // 2) Bildirimler (okunmamış sayısı, ses, bildirim kutuları)
+        // 3) Bildirimler
         await NotificationService.InitializeAsync();
     }
 }
