@@ -11,6 +11,14 @@ public class BaseResult<T>
     // Hata varsa hata listesi
     public List<Error> Errors { get; set; } = new();
 
+
+
+
+
+
+
+
+
     // Hata yoksa başarılı (API'deki mantığın aynısı)
     public bool IsSuccessful => Errors.Count == 0;
 
